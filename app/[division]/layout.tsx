@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: DivisionLayoutProps): Promise
   return {
     title: {
       template: `%s - ${division.name}`,
-      default: division.name,
+      default: division.seoTitle,
     },
     description: division.tagline,
     alternates: {

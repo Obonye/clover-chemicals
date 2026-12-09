@@ -11,6 +11,7 @@ import NextLink from "next/link";
 import clsx from "clsx";
 import { toast } from "sonner";
 
+import { ProductImagePlaceholder } from "@/components/product-image-placeholder";
 import { PackSizeSelect } from "@/components/rfq/pack-size-select";
 import { QuantityStepper } from "@/components/rfq/quantity-stepper";
 import { rfqLineKey } from "@/lib/rfq/schema";
@@ -46,10 +47,7 @@ export const RfqTableRow = ({ line, check }: RfqTableRowProps) => {
   const problem = check?.problem ?? null;
 
   const snapshot = check?.snapshot ?? null;
-  const src = snapshot
-    ? (imageUrl(snapshot.image, { width: 160, height: 160 }) ??
-      imageUrl(snapshot.category?.image ?? null, { width: 160, height: 160 }))
-    : null;
+  const src = snapshot ? imageUrl(snapshot.image, { width: 160, height: 160 }) : null;
   const href = snapshot?.slug ? productHref(snapshot.category?.slug, snapshot.slug) : null;
   const packSizes = check?.packSizes ?? [];
   const canEditPack = problem !== "missing" && problem !== "unavailable" && packSizes.length > 1;
@@ -84,7 +82,11 @@ export const RfqTableRow = ({ line, check }: RfqTableRowProps) => {
       <td className={clsx(cell, "max-md:col-start-1 max-md:row-start-1")}>
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface-secondary">
-            {src && <Image fill alt="" className="object-cover" sizes="36px" src={src} />}
+            {src ? (
+              <Image fill alt="" className="object-cover" sizes="36px" src={src} />
+            ) : (
+              <ProductImagePlaceholder size="60%" />
+            )}
           </div>
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-tight text-foreground">

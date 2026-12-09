@@ -36,6 +36,9 @@ export type DivisionConfig = {
   /** Short form for tight spaces (navbar logo sub-label). */
   shortName: string;
   tagline: string;
+  /** Search-result title for the division's home page: leads with what it
+   *  sells and where. Required so a new division can't ship with a bare name. */
+  seoTitle: string;
   image: string;
   /** Copy for the navbar's primary CTA button. Defaults to "Browse Products". */
   browseLabel?: string;
@@ -56,6 +59,7 @@ export const divisions: DivisionConfig[] = [
     name: "Clover Chemicals",
     shortName: "Chemical",
     tagline: "Chemicals, equipment & PPE for industry, agriculture, and the lab.",
+    seoTitle: "Chemicals, Equipment & PPE in Botswana - Clover Chemicals",
     image: "/clover-chemicals.jpg",
     // Clover Green (keep in sync with --chemical in styles/globals.css), set
     // explicitly so Chemical keeps it on shared routes too (product pages,
@@ -74,6 +78,7 @@ export const divisions: DivisionConfig[] = [
     name: "Clover Medical",
     shortName: "Medical",
     tagline: "Advanced medical, life sciences, and laboratory solutions for Botswana's healthcare sector.",
+    seoTitle: "Medical & Laboratory Supplies in Botswana - Clover Medical",
     image: "/clover-medical.jpg",
     browseLabel: "Explore Product Lines",
     theme: {

@@ -39,10 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     products: productSlugs,
   });
 
-  const lastModified = new Date();
-
   return [...staticPaths, ...divisionPaths, ...catalogPaths].map((path) => ({
     url: `${SITE_URL}${path}`,
-    lastModified,
   }));
 }

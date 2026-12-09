@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { notFound } from "next/navigation";
+import { stegaClean } from "next-sanity";
 
 import { CategoryDirectory } from "@/components/category-directory";
 import { ProductCatalogue } from "@/components/product-catalogue";
@@ -54,7 +55,7 @@ export default async function DivisionProductsPage({ params, searchParams }: Pro
   const listingBase = `/${division.slug}/products`;
   // Ranges not listed yet: offered as "add to my quote" instead of products.
   const pending = pendingRanges(divisionCategories, catalog.isBrowsable);
-  const chosen = pending.find((category) => category.slug === sp.category);
+  const chosen = pending.find((category) => stegaClean(category.slug ?? "") === sp.category);
 
   if (!catalog.enabled || !divisionCategories.some((category) => catalog.isBrowsable(category))) {
     return (

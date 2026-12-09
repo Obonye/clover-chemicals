@@ -5,7 +5,9 @@ import Image from "next/image";
 import NextLink from "next/link";
 import { stegaClean } from "next-sanity";
 
+import { BodyTheme } from "@/components/body-theme";
 import { ProductCard } from "@/components/product-card";
+import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { loadCatalogQuery, loadQuery } from "@/sanity/lib/fetch";
 import {
@@ -73,11 +75,21 @@ export default async function CategoryPage({ params }: Props) {
   if (!catalog.isBrowsable(active)) redirect(catalog.hrefFor(active));
 
   const cat = active;
-  const categories = allCategories.filter((tab) => catalog.isBrowsable(tab));
+  // Tabs stay within this category's division, so switching tabs never
+  // jumps between Chemical and Medical (and their colours) mid-browse.
+  const categories = allCategories.filter(
+    (tab) => catalog.isBrowsable(tab) && tab.division === cat.division,
+  );
   const heroSrc = imageUrl(cat.image, { width: 1920, height: 900 });
 
+  // Same division theming as the product detail page, so moving between a
+  // category and its products doesn't change colours.
+  const division = cat.division ? getDivisionBySanityValue(cat.division) : undefined;
+  const themeVars = divisionCssVars(division?.theme);
+
   return (
-    <>
+    <div style={themeVars}>
+      {division?.theme && <BodyTheme vars={themeVars} />}
       {/* Category hero */}
       <section className="relative -mt-[var(--navbar-h)] flex min-h-[40vh] items-end overflow-hidden">
         {heroSrc && (
@@ -177,6 +189,6 @@ export default async function CategoryPage({ params }: Props) {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

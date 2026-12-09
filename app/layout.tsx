@@ -24,7 +24,7 @@ import type { ProductCategory } from "@/sanity/lib/types";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: siteConfig.name,
+    default: siteConfig.seoTitle,
     template: `%s - ${siteConfig.name}`,
   },
   description: siteConfig.description,

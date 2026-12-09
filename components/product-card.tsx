@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import NextLink from "next/link";
 
+import { ProductImagePlaceholder } from "@/components/product-image-placeholder";
 import { AddToRfq } from "@/components/rfq/add-to-rfq";
 import { imageUrl } from "@/sanity/lib/image";
 import {
@@ -26,9 +27,7 @@ type ProductCardProps = {
 
 export const ProductCard = ({ product, category, eyebrow }: ProductCardProps) => {
   const detailHref = productHref(category.slug, product.slug);
-  const src =
-    imageUrl(product.image, { width: 600, height: 360 }) ??
-    imageUrl(category.image, { width: 600, height: 360 });
+  const src = imageUrl(product.image, { width: 600, height: 360 });
   const packSizes = (product.packSizes ?? []).filter((size) => packLabel(size));
   // The one document buyers most often need before quoting: the SDS, else
   // the spec sheet. Nothing is shown when neither has been uploaded.
@@ -57,7 +56,9 @@ export const ProductCard = ({ product, category, eyebrow }: ProductCardProps) =>
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
             src={src}
           />
-        ) : null}
+        ) : (
+          <ProductImagePlaceholder />
+        )}
       </NextLink>
 
       {/* Content */}
@@ -81,9 +82,11 @@ export const ProductCard = ({ product, category, eyebrow }: ProductCardProps) =>
 
         {/* Grade + pack sizes */}
         <div className="mb-4 border-t border-separator pt-4">
-          <p className="mb-0.5 text-xs uppercase tracking-widest text-foreground/30">
-            {product.grade}
-          </p>
+          {product.grade && (
+            <p className="mb-0.5 text-xs uppercase tracking-widest text-foreground/30">
+              {product.grade}
+            </p>
+          )}
           {packSizes.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {packSizes.map((size) => (

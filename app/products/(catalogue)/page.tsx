@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import NextLink from "next/link";
+import { stegaClean } from "next-sanity";
 
 import { CategoryDirectory } from "@/components/category-directory";
 import { ProductCatalogue } from "@/components/product-catalogue";
@@ -39,7 +40,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const allCategories = await loadCatalogQuery<ProductCategory[]>(CATEGORIES_QUERY);
   // Ranges not listed yet: offered as "add to my quote" instead of products.
   const pending = pendingRanges(allCategories, catalog.isBrowsable);
-  const chosen = pending.find((category) => category.slug === params.category);
+  const chosen = pending.find((category) => stegaClean(category.slug ?? "") === params.category);
 
   // Products hidden, or on but no category is ready yet: just the ranges,
   // each leading to a quote request.

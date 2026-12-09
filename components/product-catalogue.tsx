@@ -4,7 +4,6 @@ import type { Key } from "@heroui/react";
 
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
 import { stegaClean } from "next-sanity";
 import {
   Badge,
@@ -19,11 +18,11 @@ import {
   ToggleButtonGroup,
 } from "@heroui/react";
 
+import { useThemeOverride } from "@/components/division-theme-scope";
 import { ProductCard } from "@/components/product-card";
 import { ProductSearch } from "@/components/product-search";
 import { RangeQuoteModal, type QuoteRange } from "@/components/rfq/range-quote-modal";
 import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
-import { paintThemeVars } from "@/lib/theme-vars";
 import type { Division, ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
 
 type SortKey = "name" | "featured";
@@ -92,7 +91,8 @@ export const ProductCatalogue = ({
   basePath = "/products",
   pendingCategories = [],
 }: ProductCatalogueProps) => {
-  const router = useRouter();
+  // Slugs can carry invisible stega markers in Draft Mode; compare clean ones.
+  const slugOf = (c: { slug?: string | null } | null | undefined) => stegaClean(c?.slug ?? "");
 
   const [query, setQuery] = useState(initialQuery);
   const toQuoteRange = (c: ProductCategory | undefined): QuoteRange | null =>
@@ -100,10 +100,10 @@ export const ProductCatalogue = ({
   // A range that isn't listed yet isn't a filter: picking it (or arriving with
   // it in the URL) opens the quote modal and leaves the grid as it was.
   const [quoteRange, setQuoteRange] = useState<QuoteRange | null>(() =>
-    toQuoteRange(pendingCategories.find((c) => c.slug === initialCategory)),
+    toQuoteRange(pendingCategories.find((c) => slugOf(c) === initialCategory)),
   );
   const [category, setCategory] = useState(() =>
-    pendingCategories.some((c) => c.slug === initialCategory) ? "all" : initialCategory || "all",
+    pendingCategories.some((c) => slugOf(c) === initialCategory) ? "all" : initialCategory || "all",
   );
   const [division, setDivision] = useState<DivisionFilter>(() => {
     if (lockedDivision) return lockedDivision;
@@ -116,25 +116,15 @@ export const ProductCatalogue = ({
   const [sort, setSort] = useState<SortKey>(initialSort === "featured" ? "featured" : "name");
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
 
-  // Live preview: repaint the whole page to match the picked division while
-  // browsing the shared /products (mirrors picking a division's own colors
-  // there, same as today) — purely client-side for this page view, nothing
-  // is written to a cookie or localStorage, so it never leaks into any
-  // other page. Skipped when locked, since /[division]/products already
-  // gets its theme server-side from that route's own layout.
-  useEffect(() => {
-    if (lockedDivision) return;
+  // Live preview: repaint the whole page (chrome included) to match the
+  // picked division while browsing the shared /products. Purely client-side
+  // for this page view and dropped on leaving it. Skipped when locked, since
+  // /[division]/products already gets its theme from its route.
+  const previewConfig = !lockedDivision && division !== "all" ? getDivisionBySanityValue(division) : undefined;
 
-    // Painted onto DivisionThemeScope's element (which carries the group
-    // theme inline, shadowing anything set higher up) and onto <body>, where
-    // the filter popovers portal.
-    const scope = document.querySelector<HTMLElement>("[data-theme-scope]");
-    const config = division !== "all" ? getDivisionBySanityValue(division) : undefined;
-
-    if (!scope || !config?.theme) return;
-
-    return paintThemeVars([scope, document.body], divisionCssVars(config.theme));
-  }, [division, lockedDivision]);
+  useThemeOverride(
+    previewConfig?.theme ? { vars: divisionCssVars(previewConfig.theme), scope: true } : null,
+  );
 
   // Keep the URL in sync so results stay shareable/bookmarkable — default
   // values are omitted entirely so a filter-free view stays at bare basePath.
@@ -148,9 +138,15 @@ export const ProductCatalogue = ({
     if (sort !== "name") params.set("sort", sort);
 
     const qs = params.toString();
+    const next = qs ? `${basePath}?${qs}` : basePath;
 
-    router.replace(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
-  }, [query, category, division, onPromotion, sort, router, basePath, lockedDivision]);
+    // history.replaceState, not router.replace: the router would re-render
+    // the page on the server (and resend every product) on each keystroke.
+    // Next keeps useSearchParams in sync with native history calls.
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", next);
+    }
+  }, [query, category, division, onPromotion, sort, basePath, lockedDivision]);
 
   // Categories available for the chosen division — narrows the pill row so a
   // division + category combo can never land on a dead zero-result page.
@@ -163,7 +159,7 @@ export const ProductCatalogue = ({
   // If switching division drops the active category out of view, fall back to "All".
   useEffect(() => {
     if (category === "all") return;
-    if (!visibleCategories.some((c) => c.slug === category)) setCategory("all");
+    if (!visibleCategories.some((c) => slugOf(c) === category)) setCategory("all");
   }, [visibleCategories, category]);
 
   const results = useMemo(() => {
@@ -174,7 +170,7 @@ export const ProductCatalogue = ({
     }
 
     if (category !== "all") {
-      list = list.filter((product) => product.category?.slug === category);
+      list = list.filter((product) => slugOf(product.category) === category);
     }
 
     if (onPromotion) {
@@ -222,7 +218,7 @@ export const ProductCatalogue = ({
 
   function handleCategoryChange(keys: Selection) {
     const key = firstKey<string>(keys, "all");
-    const pending = pendingCategories.find((c) => c.slug === key);
+    const pending = pendingCategories.find((c) => slugOf(c) === key);
 
     if (pending) {
       setQuoteRange(toQuoteRange(pending));
@@ -317,7 +313,7 @@ export const ProductCatalogue = ({
                   <Tag
                     key={cat._id}
                     className={CATEGORY_TAG_CLASS}
-                    id={cat.slug ?? cat._id}
+                    id={slugOf(cat) || cat._id}
                   >
                     {cat.label}
                   </Tag>

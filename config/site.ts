@@ -8,6 +8,8 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cloverindus
 
 export const siteConfig = {
   name: "Clover Industries",
+  // Home-page <title>: leads with what the group sells and where.
+  seoTitle: "Chemicals, Lab & Medical Supplies in Botswana | Clover Industries",
   foundedYear: 1980,
   description:
     "Botswana's one-stop chemical and equipment partner — manufacturing and distribution for industry, agriculture, healthcare, and the laboratory, since 1980.",
@@ -33,20 +35,6 @@ export const siteConfig = {
   // confirms which accounts are theirs.
   sameAs: [] as string[],
   navItems: [
-    { label: "About Us", href: "/about" },
-    { label: "Contact Us", href: "/contact" },
-  ],
-  navMenuItems: [
-    { label: "Products", href: "/products" },
-    { label: "Agricultural Chemicals", href: "/products/agro" },
-    { label: "Medical & Pharma", href: "/products/medical" },
-    { label: "Laboratory Chemicals", href: "/products/laboratory" },
-    { label: "Industrial Solutions", href: "/products/industrial" },
-    { label: "Personal Protective Equipment", href: "/products/PPE" },
-    { label: "Pool Chemicals", href: "/products/pool" },
-  ],
-  footerItems: [
-    { label: "Products", href: "/products" },
     { label: "About Us", href: "/about" },
     { label: "Contact Us", href: "/contact" },
   ],

@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
 import NextLink from "next/link";
+import { stegaClean } from "next-sanity";
 
 import { BodyTheme } from "@/components/body-theme";
 import { DocumentIcon } from "@/components/icons";
 import { ProductCard } from "@/components/product-card";
+import { ProductImagePlaceholder } from "@/components/product-image-placeholder";
 import { AddToRfq } from "@/components/rfq/add-to-rfq";
 import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
 import { getCatalog } from "@/lib/catalog/visibility";
@@ -93,11 +95,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!product) return {};
 
-  const categorySlug = product.category?.slug ?? category;
+  const categorySlug = product.category?.slug ? stegaClean(product.category.slug) : category;
   const ogImage = imageUrl(product.image, { width: 1200, height: 630 });
 
   return {
-    title: `${product.name} (${product.grade}) | ${product.category?.label ?? "Products"}`,
+    title: `${product.grade ? `${product.name} (${product.grade})` : product.name} | ${product.category?.label ?? "Products"}`,
     description: product.description ?? undefined,
     alternates: {
       canonical: `/products/${categorySlug}/${productSlug}`,
@@ -122,7 +124,9 @@ export default async function ProductPage({ params }: Props) {
 
   if (!catalog.isBrowsable(product.category)) redirect(catalog.hrefFor(product.category ?? {}));
 
-  const categorySlug = product.category?.slug;
+  // Clean: in Draft Mode the slug carries invisible stega markers, which would
+  // never equal the URL segment and redirect forever.
+  const categorySlug = product.category?.slug ? stegaClean(product.category.slug) : undefined;
 
   // The URL's category segment is only ever a display/breadcrumb concern —
   // the product itself is looked up by slug alone (see PRODUCT_QUERY). If
@@ -145,9 +149,7 @@ export default async function ProductPage({ params }: Props) {
     .filter((p) => p._id !== product._id)
     .slice(0, 4);
 
-  const heroSrc =
-    imageUrl(product.image, { width: 900, height: 900 }) ??
-    imageUrl(product.category?.image ?? null, { width: 900, height: 900 });
+  const heroSrc = imageUrl(product.image, { width: 900, height: 900 });
   const packSizes = (product.packSizes ?? []).filter((size) => packLabel(size));
   const documents = product.documents ?? [];
   const quoteHref = `/contact?product=${encodeURIComponent(productSlug)}`;
@@ -156,7 +158,7 @@ export default async function ProductPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
-    description: product.description,
+    description: product.description ?? undefined,
     image: heroSrc ?? undefined,
     sku: product.slug,
     category: product.category?.label ?? undefined,
@@ -218,7 +220,9 @@ export default async function ProductPage({ params }: Props) {
                   sizes="(min-width: 1024px) 40vw, 100vw"
                   src={heroSrc}
                 />
-              ) : null}
+              ) : (
+                <ProductImagePlaceholder size="40%" />
+              )}
             </div>
 
             {/* Details */}
@@ -234,9 +238,11 @@ export default async function ProductPage({ params }: Props) {
               </h1>
 
               <div className="mb-6 flex flex-wrap items-center gap-3">
-                <p className="text-xs uppercase tracking-widest text-muted">
-                  {product.grade}
-                </p>
+                {product.grade && (
+                  <p className="text-xs uppercase tracking-widest text-muted">
+                    {product.grade}
+                  </p>
+                )}
                 {product.available !== null && (
                   <span
                     className={`text-xs font-semibold uppercase tracking-widest ${
@@ -248,7 +254,9 @@ export default async function ProductPage({ params }: Props) {
                 )}
               </div>
 
-              <p className="mb-8 text-base leading-relaxed text-muted">{product.description}</p>
+              {product.description && (
+                <p className="mb-8 text-base leading-relaxed text-muted">{product.description}</p>
+              )}
 
               {packSizes.length > 0 && (
                 <div className="mb-8">

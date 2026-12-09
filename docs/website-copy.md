@@ -27,7 +27,7 @@ These look like inconsistencies or leftovers. None of them is changed yet. Tell 
 5. **Brochure link (hidden).** The quick-links bar's "Brochure" button pointed to `/brochure.pdf`, which isn't in the site, so it is hidden for now. To bring it back, add the PDF and restore the entry in `components/quick-links-bar.tsx`.
 6. **News articles can't be opened.** The news list links each story to `/news/{slug}`, but there is no article page, so "Read →" leads to a 404. The six articles are summaries only.
 7. **Empty pages.** `/blog`, `/docs` and `/pricing` exist but only show a heading ("Blog", "Docs", "Pricing"). They aren't linked from the menus.
-8. **Unused menu text.** `navMenuItems` and `footerItems` in the site config (Personal Protective Equipment, Pool Chemicals, and so on) aren't used anywhere; the menus use live Sanity categories instead.
+8. ~~**Unused menu text.**~~ Removed: the unused `navMenuItems` and `footerItems` were deleted from the site config; the menus use live Sanity categories.
 9. **Contact page category list.** The "Browse by Category" links on the Contact page use a fixed list of four categories (Agricultural, Medical & Pharma, Laboratory, Industrial), not the live Sanity categories, so they don't mention PPE or pool chemicals.
 10. **Plain error page.** The "Something went wrong!" page is unstyled and doesn't offer a way back or a contact number.
 
