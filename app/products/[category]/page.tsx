@@ -6,7 +6,7 @@ import NextLink from "next/link";
 import { stegaClean } from "next-sanity";
 
 import { BodyTheme } from "@/components/body-theme";
-import { ProductCard } from "@/components/product-card";
+import { CategoryProductGrid } from "@/components/category-product-grid";
 import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { loadCatalogQuery, loadQuery } from "@/sanity/lib/fetch";
@@ -150,20 +150,10 @@ export default async function CategoryPage({ params }: Props) {
       {/* Product grid */}
       <section className="bg-background py-16">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-12">
-          <p className="mb-8 text-xs uppercase tracking-widest text-muted">
-            {cat.products.length} products
-          </p>
-
-          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-4">
-            {cat.products.map((product) => (
-              <ProductCard
-                key={product._id}
-                category={cat}
-                eyebrow={product.grade}
-                product={product}
-              />
-            ))}
-          </div>
+          <CategoryProductGrid
+            category={{ label: cat.label, slug: cat.slug, image: cat.image, division: cat.division }}
+            products={cat.products}
+          />
         </div>
       </section>
 

@@ -9,6 +9,7 @@ import { RangeQuoteFromUrl } from "@/components/rfq/range-quote-modal";
 import { getDivision } from "@/config/divisions";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { pendingRanges } from "@/lib/catalog/pending";
+import { parsePage } from "@/lib/pagination";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
 import { ALL_PRODUCTS_QUERY, CATEGORIES_QUERY } from "@/sanity/lib/queries";
 import type { ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
@@ -20,6 +21,7 @@ type Props = {
     category?: string;
     promotion?: string;
     sort?: string;
+    page?: string;
   }>;
 };
 
@@ -99,6 +101,7 @@ export default async function DivisionProductsPage({ params, searchParams }: Pro
         initialCategory={sp.category ?? "all"}
         initialOnPromotion={sp.promotion === "true"}
         initialQuery={sp.q ?? ""}
+        initialPage={parsePage(sp.page)}
         initialSort={sp.sort ?? "name"}
         lockedDivision={division.sanityDivision}
         pendingCategories={pending}

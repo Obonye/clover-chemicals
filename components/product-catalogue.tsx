@@ -2,7 +2,7 @@
 
 import type { Key } from "@heroui/react";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import NextLink from "next/link";
 import { stegaClean } from "next-sanity";
 import {
@@ -20,9 +20,11 @@ import {
 
 import { useThemeOverride } from "@/components/division-theme-scope";
 import { ProductCard } from "@/components/product-card";
+import { ProductPagination } from "@/components/product-pagination";
 import { ProductSearch } from "@/components/product-search";
 import { RangeQuoteModal, type QuoteRange } from "@/components/rfq/range-quote-modal";
 import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
+import { PRODUCTS_PER_PAGE, clampPage, pageCount, pageSlice } from "@/lib/pagination";
 import type { Division, ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
 
 type SortKey = "name" | "featured";
@@ -68,6 +70,8 @@ type ProductCatalogueProps = {
   initialDivision?: string;
   initialOnPromotion: boolean;
   initialSort: string;
+  /** From `?page=`; 1 when absent. */
+  initialPage?: number;
   /** Set on /[division]/products — locks the grid to one division (theming
    *  already comes from that route's own layout) and hides the toggle,
    *  since there's nothing to switch to. */
@@ -87,6 +91,7 @@ export const ProductCatalogue = ({
   initialDivision,
   initialOnPromotion,
   initialSort,
+  initialPage = 1,
   lockedDivision,
   basePath = "/products",
   pendingCategories = [],
@@ -115,6 +120,19 @@ export const ProductCatalogue = ({
   const [onPromotion, setOnPromotion] = useState(initialOnPromotion);
   const [sort, setSort] = useState<SortKey>(initialSort === "featured" ? "featured" : "name");
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  const [page, setPage] = useState(initialPage);
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  // Any change to what's being filtered starts again from page 1. Done during
+  // render (not in an effect) so the first paint after a filter change is
+  // already page 1, and so arriving on ?page=3 isn't reset on mount.
+  const filterKey = JSON.stringify([query.trim(), category, division, onPromotion, sort]);
+  const [pagedFilterKey, setPagedFilterKey] = useState(filterKey);
+
+  if (pagedFilterKey !== filterKey) {
+    setPagedFilterKey(filterKey);
+    setPage(1);
+  }
 
   // Live preview: repaint the whole page (chrome included) to match the
   // picked division while browsing the shared /products. Purely client-side
@@ -125,28 +143,6 @@ export const ProductCatalogue = ({
   useThemeOverride(
     previewConfig?.theme ? { vars: divisionCssVars(previewConfig.theme), scope: true } : null,
   );
-
-  // Keep the URL in sync so results stay shareable/bookmarkable — default
-  // values are omitted entirely so a filter-free view stays at bare basePath.
-  useEffect(() => {
-    const params = new URLSearchParams();
-
-    if (query.trim()) params.set("q", query.trim());
-    if (category !== "all") params.set("category", category);
-    if (!lockedDivision && division !== "all") params.set("division", division);
-    if (onPromotion) params.set("promotion", "true");
-    if (sort !== "name") params.set("sort", sort);
-
-    const qs = params.toString();
-    const next = qs ? `${basePath}?${qs}` : basePath;
-
-    // history.replaceState, not router.replace: the router would re-render
-    // the page on the server (and resend every product) on each keystroke.
-    // Next keeps useSearchParams in sync with native history calls.
-    if (next !== `${window.location.pathname}${window.location.search}`) {
-      window.history.replaceState(window.history.state, "", next);
-    }
-  }, [query, category, division, onPromotion, sort, basePath, lockedDivision]);
 
   // Categories available for the chosen division — narrows the pill row so a
   // division + category combo can never land on a dead zero-result page.
@@ -195,6 +191,42 @@ export const ProductCatalogue = ({
 
     return list;
   }, [products, division, category, onPromotion, query, sort]);
+
+  const totalPages = pageCount(results.length);
+  const currentPage = clampPage(page, totalPages);
+  const pageResults = pageSlice(results, currentPage);
+  const firstShown = (currentPage - 1) * PRODUCTS_PER_PAGE + 1;
+  const lastShown = firstShown + pageResults.length - 1;
+
+  function goToPage(next: number) {
+    setPage(clampPage(next, totalPages));
+    // Back to the top of the results, not the top of the page (the filters
+    // stay where they were). scroll-margin keeps it clear of the header.
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Keep the URL in sync so results stay shareable/bookmarkable — default
+  // values are omitted entirely so a filter-free view stays at bare basePath.
+  useEffect(() => {
+    const params = new URLSearchParams();
+
+    if (query.trim()) params.set("q", query.trim());
+    if (category !== "all") params.set("category", category);
+    if (!lockedDivision && division !== "all") params.set("division", division);
+    if (onPromotion) params.set("promotion", "true");
+    if (sort !== "name") params.set("sort", sort);
+    if (currentPage > 1) params.set("page", String(currentPage));
+
+    const qs = params.toString();
+    const next = qs ? `${basePath}?${qs}` : basePath;
+
+    // history.replaceState, not router.replace: the router would re-render
+    // the page on the server (and resend every product) on each keystroke.
+    // Next keeps useSearchParams in sync with native history calls.
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", next);
+    }
+  }, [query, category, division, onPromotion, sort, currentPage, basePath, lockedDivision]);
 
   // Only worth showing the toggle at all when something is actually on
   // promotion — otherwise it's a control that can never do anything.
@@ -390,21 +422,31 @@ export const ProductCatalogue = ({
           </div>
 
           {/* Results */}
-          <div>
+          <div ref={resultsRef} className="scroll-mt-[calc(var(--header-h)+1.5rem)]">
             <p aria-live="polite" className="mb-6 text-sm text-muted">
-              {results.length} product{results.length === 1 ? "" : "s"}
+              {totalPages > 1
+                ? `Showing ${firstShown}–${lastShown} of ${results.length} products`
+                : `${results.length} product${results.length === 1 ? "" : "s"}`}
             </p>
 
             {results.length > 0 ? (
-              <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-4">
-                {results.map((product) => (
-                  <ProductCard
-                    key={product._id}
-                    category={product.category ?? { label: null, slug: null, image: null }}
-                    product={product}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-4">
+                  {pageResults.map((product) => (
+                    <ProductCard
+                      key={product._id}
+                      category={product.category ?? { label: null, slug: null, image: null }}
+                      product={product}
+                    />
+                  ))}
+                </div>
+                <ProductPagination
+                  className="mt-10"
+                  page={currentPage}
+                  pageCount={totalPages}
+                  onPageChange={goToPage}
+                />
+              </>
             ) : (
               <div className="flex flex-col items-start gap-4 py-4">
                 <p className="text-base text-muted">

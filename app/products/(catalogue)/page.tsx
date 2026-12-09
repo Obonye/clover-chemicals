@@ -8,6 +8,7 @@ import { ProductCatalogue } from "@/components/product-catalogue";
 import { RangeQuoteFromUrl } from "@/components/rfq/range-quote-modal";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { pendingRanges } from "@/lib/catalog/pending";
+import { parsePage } from "@/lib/pagination";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
 import { ALL_PRODUCTS_QUERY, CATEGORIES_QUERY } from "@/sanity/lib/queries";
 import type { ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
@@ -19,6 +20,7 @@ type Props = {
     division?: string;
     promotion?: string;
     sort?: string;
+    page?: string;
   }>;
 };
 
@@ -87,6 +89,7 @@ export default async function ProductsPage({ searchParams }: Props) {
         initialDivision={params.division ?? "all"}
         initialOnPromotion={params.promotion === "true"}
         initialQuery={params.q ?? ""}
+        initialPage={parsePage(params.page)}
         initialSort={params.sort ?? "name"}
         pendingCategories={pending}
         products={products}
