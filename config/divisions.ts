@@ -58,7 +58,7 @@ export const divisions: DivisionConfig[] = [
     sanityDivision: "chemicals",
     name: "Clover Chemicals",
     shortName: "Chemical",
-    tagline: "Chemicals, equipment & PPE for industry, agriculture, and the lab.",
+    tagline: "Chemical and hygiene solutions for industry and agriculture.",
     seoTitle: "Chemicals, Equipment & PPE in Botswana - Clover Chemicals",
     image: "/clover-chemicals.jpg",
     // Clover Green (keep in sync with --chemical in styles/globals.css), set

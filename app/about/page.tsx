@@ -117,9 +117,9 @@ export default function AboutPage() {
             Diversification Drive (EDD) — manufacturing our own range of
             cleaning chemicals while serving as authorised distributor for
             world-leading brands including Diversey, Kimberly Clark, Columbus,
-            Coopers, Shimadzu, and Philips Medical. From cleaning solutions and
-            PPE to laboratory instruments and medical equipment, our strategy
-            is simple: circle the customer.
+            Coopers, Shimadzu, and Philips Medical. From cleaning and hygiene
+            products to laboratory instruments and medical equipment, we aim
+            to be the one partner our customers need.
           </p>
         </div>
       </section>
@@ -217,12 +217,12 @@ export default function AboutPage() {
             {timeline.map((item) => (
               <div
                 key={item.year}
-                className="flex flex-col gap-3 border-t border-separator py-10 lg:grid lg:grid-cols-[220px_1fr] lg:items-start lg:gap-20"
+                className="flex flex-col gap-3 border-t border-separator py-10 lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-baseline lg:gap-12"
               >
-                <p className="text-3xl font-bold tabular-nums text-accent lg:text-5xl">
+                <p className="text-3xl font-bold tabular-nums text-accent lg:text-4xl">
                   {item.year}
                 </p>
-                <p className="text-base leading-relaxed text-muted lg:pt-3" style={{ maxWidth: "52ch" }}>
+                <p className="text-base leading-relaxed text-muted" style={{ maxWidth: "52ch" }}>
                   {item.event}
                 </p>
               </div>

@@ -35,8 +35,7 @@ export const HeroChemicals = ({ showBrowse = true }: HeroChemicalsProps) => {
           </h1>
 
           <p className="mx-auto mb-10 max-w-xl text-lg leading-relaxed text-white/75">
-            Chemicals, equipment, and PPE for agriculture, healthcare, and
-            industry.
+            Chemical and hygiene solutions for agriculture and industry.
           </p>
 
           <div className="flex flex-wrap justify-center gap-4">

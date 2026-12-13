@@ -63,16 +63,16 @@ export default async function Home() {
           {/* The headline sets this block's width, so the buttons end exactly
               where the headline does (the description is narrower). */}
           <div className="w-fit max-w-full">
-          {/* One line per row from lg up, so this block's width is the longest
-              line's real width and the buttons end exactly under it. Below lg
-              the headline wraps on its own. */}
-          <h1 className="max-w-[18ch] font-display text-hero font-extrabold tracking-tight text-white lg:max-w-none">
-            <span className="lg:block">Botswana&apos;s total</span>{" "}
-            <span className="lg:block">solutions partner,</span>{" "}
-            <span className="lg:block">division by division.</span>
+          {/* Three lines at every width; a long line wraps on its own when the
+              screen is too narrow for it. */}
+          <h1 className="max-w-[24ch] font-display text-[clamp(2rem,1rem+3vw,3.75rem)] font-extrabold leading-[1.05] tracking-tight text-white sm:max-w-none">
+            <span className="block">Clover Industries</span>
+            <span className="block">Chemical &amp; Hygiene Solutions</span>
+            <span className="block">Medical and Life Science Solutions</span>
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85 sm:mt-5 sm:text-lg">
-            {siteConfig.description}
+            One-stop solution provider for your chemical, hygiene, medical and
+            life science needs since {siteConfig.foundedYear}
           </p>
 
           {/* Two ways in: a soft-black primary and a white secondary. A thin light

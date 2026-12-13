@@ -77,8 +77,8 @@ export const Footer = ({ categories }: FooterProps) => {
               </div>
             </NextLink>
             <p className="mb-6 text-sm leading-relaxed text-muted" style={{ maxWidth: "32ch" }}>
-              Manufacturer and distributor of chemicals, equipment, and total
-              solutions for Botswana industry, since {siteConfig.foundedYear}.
+              One-stop solution provider for your chemical, hygiene, medical
+              and life science needs since {siteConfig.foundedYear}.
             </p>
             <p className="text-xs uppercase tracking-[0.2em] text-muted">
               Est. {siteConfig.foundedYear}
@@ -152,10 +152,10 @@ export const Footer = ({ categories }: FooterProps) => {
             </ul>
           </div>
 
-          {/* Branches column */}
+          {/* Locations column */}
           <div>
             <p className="mb-5 text-xs font-semibold uppercase tracking-widest text-muted">
-              Branches
+              Locations
             </p>
             <ul className="flex flex-col gap-4">
               {branchesInDisplayOrder.map((branch) => (
