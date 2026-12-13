@@ -36,7 +36,7 @@ export const Footer = ({ categories }: FooterProps) => {
   const footerCategories = division
     ? categories.filter((cat) => cat.division === division.sanityDivision && browsable(catalogEnabled, cat))
     : categories.filter((cat) => browsable(catalogEnabled, cat));
-  const productsHref = division ? `/${division.slug}/products` : "/products";
+  const productsHref = division ? `/${division.slug}/products` : "/chemical/products";
 
   return (
     <footer className="relative overflow-hidden bg-background">

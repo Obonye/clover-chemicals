@@ -63,7 +63,7 @@ export const ProductsSection = ({ categories, categoryLinks, showViewAll }: Prod
             {showViewAll && (
               <NextLink
                 className="hidden text-sm font-semibold uppercase tracking-widest text-muted transition-colors duration-200 hover:text-accent md:block"
-                href="/products"
+                href="/chemical/products"
               >
                 View all <span aria-hidden="true" className="arrow-nudge">→</span>
               </NextLink>
@@ -87,6 +87,7 @@ export const ProductsSection = ({ categories, categoryLinks, showViewAll }: Prod
           return (
             <NextLink
               key={cat._id}
+              aria-label={cat.label ?? undefined}
               className="product-row relative flex flex-col justify-end overflow-hidden rounded-lg"
               href={linkFor(cat)}
               style={{
@@ -160,12 +161,14 @@ export const ProductsSection = ({ categories, categoryLinks, showViewAll }: Prod
                 {String(index + 1).padStart(2, "0")}
               </span>
 
-              {/* Vertical label — shown only while this tile is compressed */}
+              {/* Vertical label — the tile's title whenever it isn't hovered, so it
+                  fits however narrow the tile is (the horizontal title below only
+                  has room once the tile has expanded). */}
               <h3
-                aria-hidden={!isCompressed}
+                aria-hidden={isHovered}
                 className="pointer-events-none absolute bottom-6 left-6 whitespace-nowrap text-lg font-bold tracking-tight text-white"
                 style={{
-                  opacity: isCompressed ? 1 : 0,
+                  opacity: isHovered ? 0 : 1,
                   transform: "rotate(180deg)",
                   transition: `opacity 300ms ${EASE}`,
                   writingMode: "vertical-rl",
@@ -174,12 +177,13 @@ export const ProductsSection = ({ categories, categoryLinks, showViewAll }: Prod
                 {cat.label}
               </h3>
 
-              {/* Label + description + arrow */}
+              {/* Label + description + arrow — only on the hovered, expanded tile */}
               <div className="relative flex flex-col gap-3 p-6">
                 <h3
+                  aria-hidden={!isHovered}
                   className="text-xl font-bold leading-tight tracking-tight text-white"
                   style={{
-                    opacity: isCompressed ? 0 : 1,
+                    opacity: isHovered ? 1 : 0,
                     transition: `opacity 300ms ${EASE}`,
                   }}
                 >
@@ -204,7 +208,7 @@ export const ProductsSection = ({ categories, categoryLinks, showViewAll }: Prod
                     color: isHovered
                       ? "var(--accent)"
                       : "rgba(255,255,255,0.55)",
-                    opacity: isCompressed ? 0 : 1,
+                    opacity: isHovered ? 1 : 0,
                     transform: isHovered ? "translateX(4px)" : "translateX(0)",
                     transition: `color 300ms ${EASE}, transform 300ms ${EASE}, opacity 300ms ${EASE}`,
                   }}

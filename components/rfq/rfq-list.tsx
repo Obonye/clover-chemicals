@@ -224,7 +224,7 @@ export const RfqList = ({ ranges }: RfqListProps) => {
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-separator pt-4">
           <NextLink
             className="min-h-11 content-center text-xs font-semibold uppercase tracking-wider text-foreground underline-offset-2 hover:text-accent hover:underline"
-            href="/products"
+            href="/chemical/products"
           >
             ← Add more products
           </NextLink>

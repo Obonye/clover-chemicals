@@ -42,7 +42,7 @@ export const HeroChemicals = ({ showBrowse = true }: HeroChemicalsProps) => {
             {showBrowse && (
               <NextLink
                 className="rounded-lg bg-accent px-8 py-3.5 text-sm font-semibold uppercase tracking-wide text-accent-foreground transition-colors press hover:bg-accent/90"
-                href="/products"
+                href="/chemical/products"
               >
                 Browse Products
               </NextLink>

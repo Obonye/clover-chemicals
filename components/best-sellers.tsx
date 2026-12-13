@@ -25,7 +25,7 @@ export const BestSellers = async () => {
           </div>
           <NextLink
             className="hidden text-sm font-semibold uppercase tracking-widest text-muted transition-colors duration-200 hover:text-accent md:block"
-            href="/products"
+            href="/chemical/products"
           >
             View full catalogue <span aria-hidden="true" className="arrow-nudge">→</span>
           </NextLink>
@@ -48,7 +48,7 @@ export const BestSellers = async () => {
         <div className="mt-8 md:hidden">
           <NextLink
             className="text-sm font-semibold uppercase tracking-widest text-muted transition-colors hover:text-foreground"
-            href="/products"
+            href="/chemical/products"
           >
             View full catalogue <span aria-hidden="true" className="arrow-nudge">→</span>
           </NextLink>

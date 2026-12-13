@@ -70,7 +70,7 @@ const DocumentsSection = ({ documents }: { documents: ProductDocument[] }) => (
 );
 
 type Props = {
-  params: Promise<{ category: string; product: string }>;
+  params: Promise<{ division: string; category: string; product: string }>;
 };
 
 export async function generateStaticParams() {
@@ -87,7 +87,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { category, product: productSlug } = await params;
+  const { division: divisionSlug, category, product: productSlug } = await params;
   const product = await loadCatalogQuery<ProductDetail | null>(PRODUCT_QUERY, {
     params: { slug: productSlug },
     stega: false,
@@ -96,20 +96,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!product) return {};
 
   const categorySlug = product.category?.slug ? stegaClean(product.category.slug) : category;
+  const ownDivisionSlug = product.category?.division
+    ? getDivisionBySanityValue(product.category.division)?.slug
+    : undefined;
   const ogImage = imageUrl(product.image, { width: 1200, height: 630 });
 
   return {
     title: `${product.grade ? `${product.name} (${product.grade})` : product.name} | ${product.category?.label ?? "Products"}`,
     description: product.description ?? undefined,
     alternates: {
-      canonical: `/products/${categorySlug}/${productSlug}`,
+      canonical: `/${ownDivisionSlug ?? divisionSlug}/products/${categorySlug}/${productSlug}`,
     },
     openGraph: ogImage ? { images: [{ url: ogImage }] } : undefined,
   };
 }
 
 export default async function ProductPage({ params }: Props) {
-  const { category, product: productSlug } = await params;
+  const { division: divisionSlug, category, product: productSlug } = await params;
 
   const product = await loadCatalogQuery<ProductDetail | null>(PRODUCT_QUERY, {
     params: { slug: productSlug },
@@ -132,13 +135,17 @@ export default async function ProductPage({ params }: Props) {
   // the product itself is looked up by slug alone (see PRODUCT_QUERY). If
   // a link (old, shared, or just mistyped) names the wrong category,
   // redirect to the real one instead of 404ing on a product that exists.
-  if (categorySlug && categorySlug !== category) {
-    redirect(`/products/${categorySlug}/${productSlug}`);
-  }
-
   const division = product.category?.division
     ? getDivisionBySanityValue(product.category.division)
     : undefined;
+
+  // Same idea for the division segment: a product lives under its own
+  // category's division.
+  if (categorySlug && (categorySlug !== category || (division && division.slug !== divisionSlug))) {
+    redirect(`/${division?.slug ?? divisionSlug}/products/${categorySlug}/${productSlug}`);
+  }
+
+  const base = `/${division?.slug ?? divisionSlug}/products`;
 
   const relatedCategory = categorySlug
     ? await loadCatalogQuery<CategoryWithProducts | null>(CATEGORY_QUERY, {
@@ -180,7 +187,7 @@ export default async function ProductPage({ params }: Props) {
       <div className="border-b border-separator bg-background">
         <div className="mx-auto max-w-[1280px] px-6 pt-[var(--header-h)] pb-4 lg:px-12">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-muted">
-            <NextLink className="transition-colors hover:text-foreground" href="/products">
+            <NextLink className="transition-colors hover:text-foreground" href={base}>
               Products
             </NextLink>
             <span aria-hidden="true">/</span>
@@ -188,7 +195,7 @@ export default async function ProductPage({ params }: Props) {
               <>
                 <NextLink
                   className="transition-colors hover:text-foreground"
-                  href={`/products/${categorySlug}`}
+                  href={`${base}/${categorySlug}`}
                 >
                   {product.category.label}
                 </NextLink>

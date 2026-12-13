@@ -10,6 +10,11 @@ const PRODUCT_FIELDS = /* groq */ `
   grade,
   packSizes[]{ _key, value, unit, label },
   image,
+  "gallery": gallery[defined(asset)]{ _key, _type, alt, asset, hotspot, crop },
+  "brand": brand->name,
+  casNumber,
+  formula,
+  applications,
   tag,
   available,
   "documents": documents[defined(file.asset)]{
@@ -38,7 +43,16 @@ const CATEGORY_FIELDS = /* groq */ `
   division,
   description,
   image,
-  catalogReady
+  catalogReady,
+  "parentSlug": parentCategory->slug.current,
+  "parentLabel": parentCategory->label
+`;
+
+/** A category's own products plus those of its subcategories (one level). */
+const CATEGORY_PRODUCTS = /* groq */ `
+  *[_type == "product" && (category._ref == ^._id || category->parentCategory._ref == ^._id)] | order(name asc) {
+    ${PRODUCT_FIELDS}
+  }
 `;
 
 // Queries ------------------------------------------------------------------
@@ -47,7 +61,7 @@ const CATEGORY_FIELDS = /* groq */ `
 export const CATEGORIES_QUERY = defineQuery(`
   *[_type == "productCategory"] | order(orderRank) {
     ${CATEGORY_FIELDS},
-    "productCount": count(*[_type == "product" && references(^._id)])
+    "productCount": count(*[_type == "product" && (category._ref == ^._id || category->parentCategory._ref == ^._id)])
   }
 `);
 
@@ -60,9 +74,10 @@ export const CATEGORY_SLUGS_QUERY = defineQuery(`
 export const CATEGORY_QUERY = defineQuery(`
   *[_type == "productCategory" && slug.current == $slug][0] {
     ${CATEGORY_FIELDS},
-    "products": *[_type == "product" && references(^._id)] | order(name asc) {
-      ${PRODUCT_FIELDS}
-    }
+    "children": *[_type == "productCategory" && parentCategory._ref == ^._id] | order(orderRank) {
+      ${CATEGORY_FIELDS}
+    },
+    "products": ${CATEGORY_PRODUCTS}
   }
 `);
 

@@ -20,6 +20,11 @@ export const imageUrl = (
     return null;
   }
 
+  // Development sample data (lib/dev/fake-product-data.ts) points at local files.
+  if (process.env.NODE_ENV === "development" && source.asset._ref.startsWith("dev:")) {
+    return source.asset._ref.slice(4);
+  }
+
   let b = urlForImage(source).width(width).fit("crop").auto("format");
 
   if (height) {

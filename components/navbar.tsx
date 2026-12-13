@@ -15,8 +15,8 @@ import { browsable } from "@/lib/catalog/rules";
 import type { ProductCategory } from "@/sanity/lib/types";
 
 // Nav category links jump straight into the filterable products grid with
-// that category pre-selected, rather than the standalone /products/[category]
-// landing page (kept for SEO/hero value elsewhere).
+// that category pre-selected, rather than the standalone
+// /<division>/products/[category] landing page (kept for SEO/hero value elsewhere).
 const categoryFilterHref = (basePath: string, slug: string | null | undefined): string =>
   slug ? `${basePath}?category=${encodeURIComponent(slug)}` : basePath;
 
@@ -80,15 +80,15 @@ export const Navbar = ({ categories }: NavbarProps) => {
 
   // Which page layout is under the navbar right now — strictly path-based,
   // since it describes a division home's own hero, not a fallback guess.
-  // The /products/<category> landing page has a full-bleed dark hero
-  // banner; /products/<category>/<product> (CI-26) does not — it's a
-  // plain light breadcrumb bar — so this has to stop at exactly one
+  // The /<division>/products/<category> landing page has a full-bleed dark
+  // hero banner; /<division>/products/<category>/<product> (CI-26) does not —
+  // it's a plain light breadcrumb bar — so this has to stop at exactly one
   // segment past /products/, not match every path that starts with it.
   const isHeroRoute =
     pathname === "/" ||
     pathname === "/about" ||
     isDivisionHome ||
-    /^\/products\/[^/]+\/?$/.test(pathname);
+    /^\/[^/]+\/products\/[^/]+\/?$/.test(pathname);
   const isTransparent = isHeroRoute && !isScrolled;
 
   // A light hero (e.g. Medical's) needs dark nav text instead of the white
@@ -105,7 +105,7 @@ export const Navbar = ({ categories }: NavbarProps) => {
   // With no division (shared routes), the logo leads to the group home.
   const homeHref = division ? `/${division.slug}` : "/";
   const browseLabel = division?.browseLabel ?? "Browse Products";
-  const browseHref = division ? `/${division.slug}/products` : "/products";
+  const browseHref = division ? `/${division.slug}/products` : "/chemical/products";
   // "Browse Products" belongs on the division sites only. The group home
   // keeps just the "Get a Quote" shortcut (CI-32).
   const showBrowse = catalogEnabled && pathname !== "/";

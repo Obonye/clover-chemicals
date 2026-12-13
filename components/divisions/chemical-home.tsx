@@ -5,6 +5,7 @@ import { ChemicalCapabilities } from "@/components/chemical-capabilities";
 import { CtaBanner } from "@/components/cta-banner";
 import { BestSellers } from "@/components/best-sellers";
 import { SpecialsBanner } from "@/components/specials-banner";
+import { topLevel } from "@/lib/catalog/rules";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
 import { CATEGORIES_QUERY } from "@/sanity/lib/queries";
@@ -14,7 +15,7 @@ export async function ChemicalHome() {
   const allCategories = await loadCatalogQuery<ProductCategory[]>(CATEGORIES_QUERY);
   // This is the Chemicals division's homepage, at /chemical — Medical &
   // Pharma (division: "medical") belongs on /medical, not here.
-  const categories = allCategories.filter((c) => c.division === "chemicals");
+  const categories = topLevel(allCategories).filter((c) => c.division === "chemicals");
   // Rendered per request: the flag decides which product surfaces exist (CI-72).
   const catalog = await getCatalog();
 

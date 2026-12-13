@@ -16,6 +16,7 @@ import { QuickLinksBar } from "@/components/quick-links-bar";
 import { PageTransition } from "@/components/page-transition";
 import { Toaster } from "@/components/ui/sonner";
 import { DisableDraftMode } from "@/components/disable-draft-mode";
+import { topLevel } from "@/lib/catalog/rules";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
 import { SanityLive } from "@/sanity/lib/live";
 import { CATEGORIES_QUERY } from "@/sanity/lib/queries";
@@ -61,7 +62,7 @@ export default async function RootLayout({
   // same live Sanity fetch — cached like a static page and only refetched
   // when <SanityLive /> below sees a publish, so this doesn't add fetch
   // latency to every page load.
-  const categories = await loadCatalogQuery<ProductCategory[]>(CATEGORIES_QUERY);
+  const categories = topLevel(await loadCatalogQuery<ProductCategory[]>(CATEGORIES_QUERY));
 
   return (
     <html suppressHydrationWarning lang="en">

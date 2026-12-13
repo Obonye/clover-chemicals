@@ -1,6 +1,6 @@
 "use client";
 
-import type { Key } from "@heroui/react";
+import type { CSSProperties } from "react";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import NextLink from "next/link";
@@ -12,34 +12,21 @@ import {
   ListBox,
   Select,
   Switch,
-  Tag,
-  TagGroup,
-  ToggleButton,
-  ToggleButtonGroup,
 } from "@heroui/react";
 
-import { useThemeOverride } from "@/components/division-theme-scope";
+import { CategoryFilterPanel } from "@/components/category-filter-panel";
 import { ProductCard } from "@/components/product-card";
 import { ProductPagination } from "@/components/product-pagination";
 import { ProductSearch } from "@/components/product-search";
 import { RangeQuoteModal, type QuoteRange } from "@/components/rfq/range-quote-modal";
-import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
 import { PRODUCTS_PER_PAGE, clampPage, pageCount, pageSlice } from "@/lib/pagination";
 import type { Division, ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
 
 type SortKey = "name" | "featured";
-type DivisionFilter = Division | "all";
-type Selection = Set<Key> | "all";
 
 const SORT_OPTIONS: { id: SortKey; label: string }[] = [
   { id: "name", label: "Name (A–Z)" },
   { id: "featured", label: "Featured first" },
-];
-
-const DIVISION_OPTIONS: { id: DivisionFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "chemicals", label: "Chemical" },
-  { id: "medical", label: "Medical" },
 ];
 
 const FilterIcon = () => (
@@ -48,34 +35,18 @@ const FilterIcon = () => (
   </svg>
 );
 
-// The selected chip is inverted (foreground fill, background text) so it stands
-// out in both light and dark mode; the default selected tint is too faint on dark.
-const CATEGORY_TAG_CLASS =
-  "shrink-0 whitespace-nowrap data-[selected=true]:bg-foreground data-[selected=true]:text-background";
-
-function firstKey<T extends string>(keys: Selection, fallback: T): T {
-  if (keys === "all") return fallback;
-
-  const [key] = Array.from(keys);
-
-  return (key as T) ?? fallback;
-}
-
 type ProductCatalogueProps = {
   products: ProductWithCategory[];
   categories: ProductCategory[];
   initialQuery: string;
   initialCategory: string;
-  /** Ignored when lockedDivision is set. */
-  initialDivision?: string;
   initialOnPromotion: boolean;
   initialSort: string;
   /** From `?page=`; 1 when absent. */
   initialPage?: number;
-  /** Set on /[division]/products — locks the grid to one division (theming
-   *  already comes from that route's own layout) and hides the toggle,
-   *  since there's nothing to switch to. */
-  lockedDivision?: Division;
+  /** The division this listing belongs to (/[division]/products). Its theme
+   *  comes from the route, so nothing here swaps colours or offers a switch. */
+  lockedDivision: Division;
   /** Where the URL-sync effect below rewrites to. Defaults to /products. */
   basePath?: string;
   /** Ranges whose products aren't listed online yet. They show as chips too;
@@ -88,7 +59,6 @@ export const ProductCatalogue = ({
   categories,
   initialQuery,
   initialCategory,
-  initialDivision,
   initialOnPromotion,
   initialSort,
   initialPage = 1,
@@ -107,26 +77,42 @@ export const ProductCatalogue = ({
   const [quoteRange, setQuoteRange] = useState<QuoteRange | null>(() =>
     toQuoteRange(pendingCategories.find((c) => slugOf(c) === initialCategory)),
   );
-  const [category, setCategory] = useState(() =>
-    pendingCategories.some((c) => slugOf(c) === initialCategory) ? "all" : initialCategory || "all",
+  // Selected category slugs; empty means every category. `?category=` holds
+  // them comma-separated (a single slug still works, as old links use).
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(() =>
+    initialCategory
+      .split(",")
+      .map((slug) => slug.trim())
+      .filter(
+        (slug) => slug && slug !== "all" && !pendingCategories.some((c) => slugOf(c) === slug),
+      ),
   );
-  const [division, setDivision] = useState<DivisionFilter>(() => {
-    if (lockedDivision) return lockedDivision;
-
-    return initialDivision === "chemicals" || initialDivision === "medical"
-      ? initialDivision
-      : "all";
-  });
+  const division = lockedDivision;
   const [onPromotion, setOnPromotion] = useState(initialOnPromotion);
   const [sort, setSort] = useState<SortKey>(initialSort === "featured" ? "featured" : "name");
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [page, setPage] = useState(initialPage);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+
+  // The sidebar sticks just below the sticky toolbar, whatever height that is
+  // (the promotion switch makes it taller on desktop).
+  useEffect(() => {
+    const el = toolbarRef.current;
+
+    if (!el) return;
+    const observer = new ResizeObserver(() => setToolbarHeight(el.offsetHeight));
+
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
 
   // Any change to what's being filtered starts again from page 1. Done during
   // render (not in an effect) so the first paint after a filter change is
   // already page 1, and so arriving on ?page=3 isn't reset on mount.
-  const filterKey = JSON.stringify([query.trim(), category, division, onPromotion, sort]);
+  const filterKey = JSON.stringify([query.trim(), selectedCategories, division, onPromotion, sort]);
   const [pagedFilterKey, setPagedFilterKey] = useState(filterKey);
 
   if (pagedFilterKey !== filterKey) {
@@ -134,39 +120,44 @@ export const ProductCatalogue = ({
     setPage(1);
   }
 
-  // Live preview: repaint the whole page (chrome included) to match the
-  // picked division while browsing the shared /products. Purely client-side
-  // for this page view and dropped on leaving it. Skipped when locked, since
-  // /[division]/products already gets its theme from its route.
-  const previewConfig = !lockedDivision && division !== "all" ? getDivisionBySanityValue(division) : undefined;
-
-  useThemeOverride(
-    previewConfig?.theme ? { vars: divisionCssVars(previewConfig.theme), scope: true } : null,
+  // Categories available for the chosen division — narrows the dialog's list
+  // so a division + category combo can never land on a dead zero-result page.
+  const inDivision = (c: ProductCategory) => c.division === division;
+  const listedCategories = useMemo(() => categories.filter(inDivision), [categories, division]);
+  const unlistedCategories = useMemo(
+    () => pendingCategories.filter(inDivision),
+    [pendingCategories, division],
   );
 
-  // Categories available for the chosen division — narrows the pill row so a
-  // division + category combo can never land on a dead zero-result page.
-  const visibleCategories = useMemo(() => {
-    const all = [...categories, ...pendingCategories];
+  // Products per category, for the counts beside each checkbox.
+  const countBySlug = useMemo(() => {
+    const counts: Record<string, number> = {};
 
-    return division === "all" ? all : all.filter((c) => c.division === division);
-  }, [categories, pendingCategories, division]);
+    for (const product of products) {
+      const slug = slugOf(product.category);
 
-  // If switching division drops the active category out of view, fall back to "All".
+      if (slug) counts[slug] = (counts[slug] ?? 0) + 1;
+    }
+
+    return counts;
+  }, [products]);
+
+  // If switching division drops a selected category out of view, deselect it.
   useEffect(() => {
-    if (category === "all") return;
-    if (!visibleCategories.some((c) => slugOf(c) === category)) setCategory("all");
-  }, [visibleCategories, category]);
+    const visible = new Set(listedCategories.map((c) => slugOf(c)));
+
+    setSelectedCategories((prev) =>
+      prev.every((slug) => visible.has(slug)) ? prev : prev.filter((slug) => visible.has(slug)),
+    );
+  }, [listedCategories]);
 
   const results = useMemo(() => {
     let list = products;
 
-    if (division !== "all") {
-      list = list.filter((product) => product.category?.division === division);
-    }
+    list = list.filter((product) => product.category?.division === division);
 
-    if (category !== "all") {
-      list = list.filter((product) => slugOf(product.category) === category);
+    if (selectedCategories.length > 0) {
+      list = list.filter((product) => selectedCategories.includes(slugOf(product.category)));
     }
 
     if (onPromotion) {
@@ -190,7 +181,7 @@ export const ProductCatalogue = ({
     }
 
     return list;
-  }, [products, division, category, onPromotion, query, sort]);
+  }, [products, division, selectedCategories, onPromotion, query, sort]);
 
   const totalPages = pageCount(results.length);
   const currentPage = clampPage(page, totalPages);
@@ -211,8 +202,7 @@ export const ProductCatalogue = ({
     const params = new URLSearchParams();
 
     if (query.trim()) params.set("q", query.trim());
-    if (category !== "all") params.set("category", category);
-    if (!lockedDivision && division !== "all") params.set("division", division);
+    if (selectedCategories.length > 0) params.set("category", selectedCategories.join(","));
     if (onPromotion) params.set("promotion", "true");
     if (sort !== "name") params.set("sort", sort);
     if (currentPage > 1) params.set("page", String(currentPage));
@@ -226,58 +216,33 @@ export const ProductCatalogue = ({
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", next);
     }
-  }, [query, category, division, onPromotion, sort, currentPage, basePath, lockedDivision]);
+  }, [
+    query,
+    selectedCategories,
+    division,
+    onPromotion,
+    sort,
+    currentPage,
+    basePath,
+  ]);
 
   // Only worth showing the toggle at all when something is actually on
   // promotion — otherwise it's a control that can never do anything.
   const hasPromotion = products.some((product) => product.isOnPromotion);
 
   const activeFilterCount =
-    (!lockedDivision && division !== "all" ? 1 : 0) + (onPromotion ? 1 : 0) + (sort !== "name" ? 1 : 0);
-  const hasActiveFilters = activeFilterCount > 0 || category !== "all" || query.trim() !== "";
+    (onPromotion ? 1 : 0) +
+    (sort !== "name" ? 1 : 0) +
+    selectedCategories.length;
+  const hasActiveFilters =
+    activeFilterCount > 0 || selectedCategories.length > 0 || query.trim() !== "";
 
   function clearFilters() {
     setQuery("");
-    setCategory("all");
-    if (!lockedDivision) setDivision("all");
+    setSelectedCategories([]);
     setOnPromotion(false);
     setSort("name");
   }
-
-  function handleDivisionChange(keys: Selection) {
-    setDivision(firstKey<DivisionFilter>(keys, "all"));
-  }
-
-  function handleCategoryChange(keys: Selection) {
-    const key = firstKey<string>(keys, "all");
-    const pending = pendingCategories.find((c) => slugOf(c) === key);
-
-    if (pending) {
-      setQuoteRange(toQuoteRange(pending));
-
-      return;
-    }
-    setCategory(key);
-  }
-
-  const renderDivisionToggle = (fullWidth = false) => (
-    <ToggleButtonGroup
-      aria-label="Filter by division"
-      disallowEmptySelection
-      fullWidth={fullWidth}
-      orientation="horizontal"
-      selectedKeys={new Set<Key>([division])}
-      selectionMode="single"
-      onSelectionChange={handleDivisionChange}
-    >
-      {DIVISION_OPTIONS.map((option, index) => (
-        <ToggleButton key={option.id} id={option.id}>
-          {index > 0 && <ToggleButtonGroup.Separator />}
-          {option.label}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
-  );
 
   const sortSelect = (
     <Select aria-label="Sort products" value={sort} onChange={(value) => setSort(value as SortKey)}>
@@ -298,6 +263,20 @@ export const ProductCatalogue = ({
     </Select>
   );
 
+  const categoryPanel = (onBeforeQuote?: () => void) => (
+    <CategoryFilterPanel
+      categories={listedCategories}
+      counts={countBySlug}
+      pending={unlistedCategories}
+      selected={selectedCategories}
+      onChange={setSelectedCategories}
+      onRequestQuote={(category) => {
+        onBeforeQuote?.();
+        setQuoteRange(toQuoteRange(category));
+      }}
+    />
+  );
+
   const promotionSwitch = (
     <Switch isSelected={onPromotion} onChange={setOnPromotion}>
       <Switch.Control>
@@ -309,59 +288,7 @@ export const ProductCatalogue = ({
 
   return (
     <>
-      {/* Category pills — plain row up top, not part of the sticky sidebar */}
-      <div className="bg-background">
-        <div className="mx-auto max-w-[1280px] px-6 lg:px-12">
-          {/* Mobile-only: search + Filters trigger (the desktop toolbar below is lg-only) */}
-          <div className="flex items-center gap-3 py-4 lg:hidden">
-            <ProductSearch className="min-w-0 flex-1" value={query} onChange={setQuery} />
-
-            <Badge.Anchor>
-              <Button aria-label="Filters" variant="outline" onPress={() => setIsFilterSheetOpen(true)}>
-                <FilterIcon />
-                Filters
-              </Button>
-              {activeFilterCount > 0 && (
-                <Badge color="accent" size="sm">
-                  {activeFilterCount}
-                </Badge>
-              )}
-            </Badge.Anchor>
-          </div>
-
-          <div className="flex gap-3 overflow-x-auto py-6 lg:flex-wrap lg:overflow-visible">
-            <TagGroup
-              aria-label="Filter by category"
-              selectedKeys={new Set<Key>([category])}
-              selectionMode="single"
-              size="lg"
-              onSelectionChange={handleCategoryChange}
-            >
-              <TagGroup.List className="flex flex-nowrap gap-3 lg:flex-wrap">
-                <Tag className={CATEGORY_TAG_CLASS} id="all">
-                  All
-                </Tag>
-                {visibleCategories.map((cat) => (
-                  <Tag
-                    key={cat._id}
-                    className={CATEGORY_TAG_CLASS}
-                    id={slugOf(cat) || cat._id}
-                  >
-                    {cat.label}
-                  </Tag>
-                ))}
-              </TagGroup.List>
-            </TagGroup>
-          </div>
-
-          {/* Mobile-only: kept out of the Filters drawer since it'd be too
-              easy to miss tucked away in there — sits right under the chips
-              instead. Desktop shows it in the toolbar below. */}
-          {hasPromotion && <div className="pb-6 lg:hidden">{promotionSwitch}</div>}
-        </div>
-      </div>
-
-      {/* Mobile filter sheet — Division + Sort, mirrors the sidebar's desktop controls */}
+      {/* Mobile filter sheet — Categories + Sort, mirrors the sidebar's desktop controls */}
       <Drawer>
         <Drawer.Backdrop isOpen={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
           <Drawer.Content placement="bottom">
@@ -370,15 +297,8 @@ export const ProductCatalogue = ({
               <Drawer.Header>
                 <Drawer.Heading>Filters</Drawer.Heading>
               </Drawer.Header>
-              <Drawer.Body className="flex flex-col gap-6">
-                {!lockedDivision && (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs font-medium uppercase tracking-widest text-muted">
-                      Division
-                    </span>
-                    {renderDivisionToggle(true)}
-                  </div>
-                )}
+              <Drawer.Body className="flex max-h-[70vh] flex-col gap-6 overflow-y-auto">
+                {categoryPanel(() => setIsFilterSheetOpen(false))}
 
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium uppercase tracking-widest text-muted">
@@ -392,7 +312,7 @@ export const ProductCatalogue = ({
                   slot="close"
                   variant="ghost"
                   onPress={() => {
-                    if (!lockedDivision) setDivision("all");
+                    setSelectedCategories([]);
                     setOnPromotion(false);
                     setSort("name");
                   }}
@@ -410,68 +330,117 @@ export const ProductCatalogue = ({
 
       {/* Toolbar (desktop) + results */}
       <div className="bg-background">
-        <div className="mx-auto max-w-[1280px] px-6 py-8 lg:px-12">
-          {/* Search + division + sort — full width, sits above the grid, desktop only */}
-          <div className="mb-6 hidden flex-col gap-4 lg:flex">
-            <div className="flex items-center gap-4">
+        <div
+          className="mx-auto max-w-[1280px] px-6 pb-8 pt-0 lg:px-12"
+          style={{ "--toolbar-h": `${toolbarHeight}px` } as CSSProperties}
+        >
+          {/* Search + filters: sticky under the header while the results scroll */}
+          <div
+            ref={toolbarRef}
+            className="sticky top-[var(--header-h)] z-30 -mx-6 border-b border-separator bg-background/95 px-6 py-3 backdrop-blur-sm mb-6 lg:-mx-12 lg:mb-8 lg:px-12 lg:py-4"
+          >
+            <div className="flex items-center gap-3 lg:hidden">
               <ProductSearch className="min-w-0 flex-1" value={query} onChange={setQuery} />
-              {!lockedDivision && renderDivisionToggle()}
-              <div className="w-48 shrink-0">{sortSelect}</div>
+
+              <Badge.Anchor>
+                <Button
+                  aria-label="Filters"
+                  variant="outline"
+                  onPress={() => setIsFilterSheetOpen(true)}
+                >
+                  <FilterIcon />
+                  Filters
+                </Button>
+                {activeFilterCount > 0 && (
+                  <Badge color="accent" size="sm">
+                    {activeFilterCount}
+                  </Badge>
+                )}
+              </Badge.Anchor>
             </div>
-            {hasPromotion && promotionSwitch}
+            <div className="hidden flex-col gap-4 lg:flex">
+              <div className="flex items-center gap-4">
+                <ProductSearch className="min-w-0 flex-1" value={query} onChange={setQuery} />
+                <div className="w-48 shrink-0">{sortSelect}</div>
+              </div>
+              {hasPromotion && promotionSwitch}
+            </div>
           </div>
 
-          {/* Results */}
-          <div ref={resultsRef} className="scroll-mt-[calc(var(--header-h)+1.5rem)]">
-            <p aria-live="polite" className="mb-6 text-sm text-muted">
-              {totalPages > 1
-                ? `Showing ${firstShown}–${lastShown} of ${results.length} products`
-                : `${results.length} product${results.length === 1 ? "" : "s"}`}
-            </p>
+          {/* Mobile-only: kept out of the Filters drawer since it'd be too
+              easy to miss tucked away in there. Desktop shows it in the toolbar. */}
+          {hasPromotion && <div className="py-4 lg:hidden">{promotionSwitch}</div>}
 
-            {results.length > 0 ? (
-              <>
-                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-4">
-                  {pageResults.map((product) => (
-                    <ProductCard
-                      key={product._id}
-                      category={product.category ?? { label: null, slug: null, image: null }}
-                      product={product}
-                    />
-                  ))}
-                </div>
-                <ProductPagination
-                  className="mt-10"
-                  page={currentPage}
-                  pageCount={totalPages}
-                  onPageChange={goToPage}
-                />
-              </>
-            ) : (
-              <div className="flex flex-col items-start gap-4 py-4">
-                <p className="text-base text-muted">
-                  No products matched your filters. Try a different term, or speak to
-                  our team about custom sourcing.
-                </p>
-                <div className="flex items-center gap-6">
-                  {hasActiveFilters && (
-                    <button
+          <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+            {/* Category filter — sticky left sidebar on desktop (mobile: in the Filters drawer) */}
+            <aside
+              aria-label="Filter by category"
+              className="sticky top-[calc(var(--header-h)+var(--toolbar-h,0px)+1rem)] hidden max-h-[calc(100svh-var(--header-h)-var(--toolbar-h,0px)-2rem)] overflow-y-auto rounded-2xl border border-separator bg-surface p-5 lg:block"
+            >
+              {categoryPanel()}
+            </aside>
+
+            {/* Results */}
+            <div ref={resultsRef} className="min-w-0 scroll-mt-[calc(var(--header-h)+1.5rem)]">
+              <p aria-live="polite" className="mb-6 text-sm text-muted">
+                {totalPages > 1
+                  ? `Showing ${firstShown}–${lastShown} of ${results.length} products`
+                  : `${results.length} product${results.length === 1 ? "" : "s"}`}
+              </p>
+
+              {results.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {pageResults.map((product) => (
+                      <ProductCard
+                        key={product._id}
+                        category={
+                          product.category ?? {
+                            label: null,
+                            slug: null,
+                            image: null,
+                          }
+                        }
+                        product={product}
+                      />
+                    ))}
+                  </div>
+                  <ProductPagination
+                    className="mt-10"
+                    page={currentPage}
+                    pageCount={totalPages}
+                    onPageChange={goToPage}
+                  />
+                </>
+              ) : (
+                <div className="flex flex-col items-start gap-4 py-4">
+                  <p className="text-base text-muted">
+                    No products matched your filters. Try a different term, or speak to our team
+                    about custom sourcing.
+                  </p>
+                  <div className="flex items-center gap-6">
+                    {hasActiveFilters && (
+                      <button
+                        className="text-xs font-medium uppercase tracking-widest text-accent transition-colors hover:text-accent/75"
+                        type="button"
+                        onClick={clearFilters}
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                    <NextLink
                       className="text-xs font-medium uppercase tracking-widest text-accent transition-colors hover:text-accent/75"
-                      type="button"
-                      onClick={clearFilters}
+                      href="/contact"
                     >
-                      Clear filters
-                    </button>
-                  )}
-                  <NextLink
-                    className="text-xs font-medium uppercase tracking-widest text-accent transition-colors hover:text-accent/75"
-                    href="/contact"
-                  >
-                    Contact Us <span aria-hidden="true" className="arrow-nudge">→</span>
-                  </NextLink>
+                      Contact Us{" "}
+                      <span aria-hidden="true" className="arrow-nudge">
+                        →
+                      </span>
+                    </NextLink>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>

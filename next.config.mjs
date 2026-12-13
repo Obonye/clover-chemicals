@@ -8,8 +8,24 @@ const nextConfig = {
   // /products?division=<x> was the old way to reach a division's catalogue,
   // before it had its own route (see app/[division]/products). Other query
   // params (q, category, promotion, sort) pass through automatically.
+  //
+  // Category and product pages moved from /products/... to
+  // /<division>/products/... (only Clover Chemicals has browsable products, so
+  // every old link goes to /chemical/...; the page itself corrects the
+  // division if the category belongs elsewhere). Temporary (307), like the
+  // other catalogue redirects (CI-71), so nothing caches them.
   async redirects() {
     return [
+      {
+        source: "/products/:category/:product",
+        destination: "/chemical/products/:category/:product",
+        permanent: false,
+      },
+      {
+        source: "/products/:category",
+        destination: "/chemical/products/:category",
+        permanent: false,
+      },
       {
         source: "/products",
         has: [{ type: "query", key: "division", value: "medical" }],
