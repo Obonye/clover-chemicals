@@ -8,6 +8,7 @@ import { stegaClean } from "next-sanity";
 import { BodyTheme } from "@/components/body-theme";
 import { CategoryProductGrid } from "@/components/category-product-grid";
 import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
+import { topLevel } from "@/lib/catalog/rules";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { loadCatalogQuery, loadQuery } from "@/sanity/lib/fetch";
 import {
@@ -19,7 +20,7 @@ import { imageUrl } from "@/sanity/lib/image";
 import type { CategoryWithProducts, ProductCategory } from "@/sanity/lib/types";
 
 type Props = {
-  params: Promise<{ category: string }>;
+  params: Promise<{ division: string; category: string }>;
 };
 
 export async function generateStaticParams() {
@@ -35,7 +36,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { category } = await params;
+  const { division: divisionSlug, category } = await params;
   const data = await loadCatalogQuery<CategoryWithProducts | null>(CATEGORY_QUERY, {
     params: { slug: category },
     stega: false,
@@ -50,13 +51,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // from /products?category=<slug>, the same listing pre-filtered from
     // the unified catalogue, which points its own canonical back here.
     alternates: {
-      canonical: `/products/${category}`,
+      canonical: `/${divisionSlug}/products/${category}`,
     },
   };
 }
 
 export default async function CategoryPage({ params }: Props) {
-  const { category } = await params;
+  const { division: divisionSlug, category } = await params;
 
   const [active, allCategories] = await Promise.all([
     loadCatalogQuery<CategoryWithProducts | null>(CATEGORY_QUERY, {
@@ -74,12 +75,28 @@ export default async function CategoryPage({ params }: Props) {
 
   if (!catalog.isBrowsable(active)) redirect(catalog.hrefFor(active));
 
+  // A category lives under its own division's URL; a link naming the other
+  // one (or an old /products/<category> link) is sent to the right place.
+  const ownDivision = active.division ? getDivisionBySanityValue(active.division) : undefined;
+
+  if (ownDivision && ownDivision.slug !== divisionSlug) {
+    redirect(`/${ownDivision.slug}/products/${category}`);
+  }
+
+  const base = `/${divisionSlug}/products`;
+
   const cat = active;
   // Tabs stay within this category's division, so switching tabs never
   // jumps between Chemical and Medical (and their colours) mid-browse.
-  const categories = allCategories.filter(
+  const categories = topLevel(allCategories).filter(
     (tab) => catalog.isBrowsable(tab) && tab.division === cat.division,
   );
+  // A subcategory keeps its parent's tab highlighted, and offers its siblings.
+  const parentSlug = cat.parentSlug ? stegaClean(cat.parentSlug) : null;
+  const activeTab = parentSlug ?? category;
+  const subcategories: ProductCategory[] = parentSlug
+    ? allCategories.filter((c) => c.parentSlug && stegaClean(c.parentSlug) === parentSlug)
+    : (cat.children ?? []);
   const heroSrc = imageUrl(cat.image, { width: 1920, height: 900 });
 
   // Same division theming as the product detail page, so moving between a
@@ -106,9 +123,9 @@ export default async function CategoryPage({ params }: Props) {
         <div className="relative z-10 mx-auto w-full max-w-[1280px] px-6 pb-12 pt-[var(--header-h)] lg:px-12">
           <NextLink
             className="mb-6 inline-flex items-center gap-2 text-xs uppercase tracking-widest text-white/50 transition-colors hover:text-white/80"
-            href="/products"
+            href={parentSlug ? `${base}/${parentSlug}` : base}
           >
-            ← All Products
+            ← {parentSlug ? (cat.parentLabel ?? "Back") : "All Products"}
           </NextLink>
           <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-accent">
             Product Range
@@ -127,7 +144,7 @@ export default async function CategoryPage({ params }: Props) {
         <div className="mx-auto max-w-[1280px] px-6 lg:px-12">
           <nav className="flex overflow-x-auto">
             {categories.map((tab) => {
-              const isActive = stegaClean(tab.slug ?? "") === category;
+              const isActive = stegaClean(tab.slug ?? "") === activeTab;
 
               return (
                 <NextLink
@@ -137,7 +154,7 @@ export default async function CategoryPage({ params }: Props) {
                       ? "border-accent text-accent"
                       : "border-transparent text-muted hover:text-foreground"
                   }`}
-                  href={`/products/${stegaClean(tab.slug ?? "")}`}
+                  href={`${base}/${stegaClean(tab.slug ?? "")}`}
                 >
                   {tab.label}
                 </NextLink>
@@ -146,6 +163,40 @@ export default async function CategoryPage({ params }: Props) {
           </nav>
         </div>
       </div>
+
+      {/* Subcategories: "All" for the parent, then each child. */}
+      {subcategories.length > 0 && (
+        <div className="border-b border-separator bg-surface">
+          <div className="mx-auto max-w-[1280px] px-6 lg:px-12">
+            <nav aria-label="Subcategories" className="flex gap-2 overflow-x-auto py-3">
+              {[
+                ...(parentSlug
+                  ? [{ _id: "all", label: `All ${cat.parentLabel ?? ""}`.trim(), href: `${base}/${parentSlug}`, current: false }]
+                  : [{ _id: "all", label: "All", href: `${base}/${category}`, current: true }]),
+                ...subcategories.map((sub) => ({
+                  _id: sub._id,
+                  label: sub.label,
+                  href: catalog.hrefFor(sub),
+                  current: stegaClean(sub.slug ?? "") === category,
+                })),
+              ].map((chip) => (
+                <NextLink
+                  key={chip._id}
+                  aria-current={chip.current ? "page" : undefined}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                    chip.current
+                      ? "bg-accent text-accent-foreground"
+                      : "bg-default text-muted hover:text-foreground"
+                  }`}
+                  href={chip.href}
+                >
+                  {chip.label}
+                </NextLink>
+              ))}
+            </nav>
+          </div>
+        </div>
+      )}
 
       {/* Product grid */}
       <section className="bg-background py-16">

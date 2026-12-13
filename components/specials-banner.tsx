@@ -82,7 +82,7 @@ export const SpecialsBanner = async () => {
 
             <NextLink
               className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-lg bg-specials px-8 py-3.5 text-sm font-semibold uppercase tracking-wide text-specials-foreground transition-colors hover:bg-specials/90"
-              href="/products?promotion=true"
+              href="/chemical/products?promotion=true"
             >
               Browse Products
               <span aria-hidden="true" className="arrow-nudge">→</span>

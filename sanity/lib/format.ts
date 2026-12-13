@@ -40,17 +40,17 @@ export const formatFileSize = (bytes: number | null | undefined): string | null 
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-/** Front-end path for a category — the unified /products page, pre-filtered. */
+/** Front-end path for a category — the products listing, pre-filtered. */
 export const categoryHref = (slug: string | null | undefined): string =>
-  slug ? `/products?category=${stegaClean(slug)}` : "/products";
+  slug ? `/chemical/products?category=${stegaClean(slug)}` : "/chemical/products";
 
 /** Front-end path for a single product's detail page. Falls back to the
- *  category (or /products) if either slug is missing, so a card never
+ *  category (or the listing) if either slug is missing, so a card never
  *  links somewhere broken while content is still being filled in. */
 export const productHref = (
   categorySlug: string | null | undefined,
   productSlug: string | null | undefined,
 ): string =>
   categorySlug && productSlug
-    ? `/products/${stegaClean(categorySlug)}/${stegaClean(productSlug)}`
+    ? `/chemical/products/${stegaClean(categorySlug)}/${stegaClean(productSlug)}`
     : categoryHref(categorySlug);

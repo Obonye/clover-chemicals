@@ -45,9 +45,12 @@
   --text-hero--line-height: 1.05;
 }
 
+/* `clip`, not `hidden`: hidden turns <body> into a scroll container, which
+   silently stops every `position: sticky` descendant (the catalogue's search
+   bar and category sidebar, the category tab bar) from sticking. */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /*
@@ -490,6 +493,15 @@ body {
 :where(a, button, [role="button"], summary, select, input, textarea):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+
+/* Inputs that sit inside a bordered HeroUI group (search, quantity stepper,
+   input groups, combo box, date input) already light up the group's border on
+   :focus-within. The rule above is unlayered, so it beats HeroUI's own
+   `outline: none` on those inputs; without this they get a second ring that
+   the group clips to two vertical lines at the input's left and right edges. */
+:is(.search-field__input, .number-field__input, .input-group__input, .combo-box__input-group input):focus-visible {
+  outline: none;
 }
 
 /* M8. Icon swap, for the theme toggle: the new icon turns in as it arrives. */

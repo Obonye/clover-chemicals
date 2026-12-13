@@ -20,6 +20,13 @@ export function browsable(catalogEnabled: boolean, category: CategoryReadiness |
   return catalogEnabled && category?.catalogReady === true;
 }
 
+/** The products listing a division's links belong to: /chemical/products,
+ *  /medical/products. Chemicals is the default (and the only one with browsable
+ *  products). */
+export function listingBaseFor(division?: string | null): string {
+  return division === "medical" ? "/medical/products" : "/chemical/products";
+}
+
 /**
  * Where a category's links go while it isn't browsable: the products page
  * filtered to that range, which shows an "add to my quote" panel instead of
@@ -29,7 +36,7 @@ export function browsable(catalogEnabled: boolean, category: CategoryReadiness |
 export function rangeHref(
   slug: string | null | undefined,
   division?: string | null,
-  listingBase = "/products",
+  listingBase = listingBaseFor(division),
 ): string {
   if (division === "medical") {
     return slug ? `/rfq?category=${encodeURIComponent(slug)}` : "/rfq";
@@ -43,9 +50,14 @@ export function rangeHref(
 export function categoryHref(
   catalogEnabled: boolean,
   category: CategoryReadiness,
-  listingBase = "/products",
+  listingBase = listingBaseFor(category.division),
 ): string {
   if (browsable(catalogEnabled, category)) return `${listingBase}/${category.slug ?? ""}`;
 
   return rangeHref(category.slug, category.division, listingBase);
+}
+
+/** Top-level categories only: drops subcategories (those with a parent). */
+export function topLevel<T extends { parentSlug?: string | null }>(categories: T[]): T[] {
+  return categories.filter((category) => !category.parentSlug);
 }

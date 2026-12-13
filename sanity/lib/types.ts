@@ -35,6 +35,9 @@ export type ProductCategory = {
   /** Editors switch this on once a category's products are ready to show
    *  (CI-69). Missing or false keeps the category on the RFQ route. */
   catalogReady?: boolean | null;
+  /** Set on a subcategory: the slug and label of its top-level parent. */
+  parentSlug?: string | null;
+  parentLabel?: string | null;
 };
 
 export type ProductDocumentType = "spec-sheet" | "sds" | "label" | "certificate" | "registration";
@@ -61,6 +64,13 @@ export type Product = {
   grade: string | null;
   packSizes: PackSize[] | null;
   image: SanityImage | null;
+  /** Extra pictures (the primary one is `image`). Only entries with an asset. */
+  gallery: (SanityImage & { _key: string })[] | null;
+  /** Shown in the product drawer only when present. */
+  brand: string | null;
+  casNumber: string | null;
+  formula: string | null;
+  applications: string[] | null;
   tag: string | null;
   available: boolean | null;
   documents: ProductDocument[] | null;
@@ -76,6 +86,9 @@ export type ProductWithCategory = Product & {
 export type ProductDetail = ProductWithCategory;
 
 export type CategoryWithProducts = ProductCategory & {
+  /** Subcategories (CATEGORY_QUERY only). */
+  children?: ProductCategory[];
+  /** Own products plus those of any subcategories. */
   products: Product[];
 };
 

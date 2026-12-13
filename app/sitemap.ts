@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   ]);
 
-  const staticPaths = ["/", "/about", "/contact", "/products", "/locations"];
+  const staticPaths = ["/", "/about", "/contact", "/locations"];
 
   const divisionPaths = divisions.flatMap((d) => [`/${d.slug}`, `/${d.slug}/products`]);
 

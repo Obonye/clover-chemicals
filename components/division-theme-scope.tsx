@@ -81,7 +81,7 @@ export function DivisionThemeScope({ children }: { children: React.ReactNode }) 
   return (
     <ThemeOverrideContext.Provider value={api}>
       <div
-        className="relative flex min-h-screen flex-col overflow-x-hidden"
+        className="relative flex min-h-screen flex-col overflow-x-clip"
         data-division={division?.slug ?? "group"}
         data-theme-scope=""
         style={scopeVars}

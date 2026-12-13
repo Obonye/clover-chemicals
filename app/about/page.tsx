@@ -305,7 +305,7 @@ export default function AboutPage() {
               <CatalogOnly>
                 <NextLink
                   className="rounded-lg border border-separator px-6 py-3 text-sm font-semibold uppercase tracking-wide text-foreground transition-colors hover:border-foreground/30"
-                  href="/products"
+                  href="/chemical/products"
                 >
                   Browse Products
                 </NextLink>

@@ -1,18 +1,17 @@
-import type { ReactNode } from "react";
+"use client";
 
+import type { MouseEvent, ReactNode } from "react";
+
+import { useState } from "react";
 import Image from "next/image";
 import NextLink from "next/link";
 
+import { ProductDrawer } from "@/components/product-drawer";
 import { ProductImagePlaceholder } from "@/components/product-image-placeholder";
 import { AddToRfq } from "@/components/rfq/add-to-rfq";
+import { withFakeProductData } from "@/lib/dev/fake-product-data";
 import { imageUrl } from "@/sanity/lib/image";
-import {
-  categoryHref,
-  documentDownloadHref,
-  documentType,
-  packLabel,
-  productHref,
-} from "@/sanity/lib/format";
+import { categoryHref, packLabel, productHref } from "@/sanity/lib/format";
 import type { Division, Product, ProductCategory } from "@/sanity/lib/types";
 
 type ProductCardProps = {
@@ -25,23 +24,28 @@ type ProductCardProps = {
   eyebrow?: ReactNode;
 };
 
-export const ProductCard = ({ product, category, eyebrow }: ProductCardProps) => {
+export const ProductCard = ({ product: realProduct, category, eyebrow }: ProductCardProps) => {
+  // TEMPORARY dev-only sample content (lib/dev/fake-product-data.ts); a no-op in production.
+  const product = withFakeProductData(realProduct);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const detailHref = productHref(category.slug, product.slug);
+
+  // A plain click opens the drawer; ctrl/cmd/shift/middle-click still follow
+  // the link to the full product page, which stays a real, crawlable URL.
+  const openDrawer = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setIsDrawerOpen(true);
+  };
   const src = imageUrl(product.image, { width: 600, height: 360 });
   const packSizes = (product.packSizes ?? []).filter((size) => packLabel(size));
-  // The one document buyers most often need before quoting: the SDS, else
-  // the spec sheet. Nothing is shown when neither has been uploaded.
-  const documents = product.documents ?? [];
-  const quickDoc =
-    documents.find((doc) => documentType(doc) === "sds") ??
-    documents.find((doc) => documentType(doc) === "spec-sheet");
-
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-separator bg-surface transition-shadow duration-200 hover:shadow-md">
       {/* Image — links to the product's own detail page */}
       <NextLink
-        className="relative block h-44 shrink-0 overflow-hidden bg-surface-secondary"
+        className="relative block h-36 shrink-0 overflow-hidden bg-surface-secondary"
         href={detailHref}
+        onClick={openDrawer}
       >
         {product.isOnPromotion && (
           <span className="absolute left-3 top-3 z-10 rounded-full bg-specials px-2.5 py-1 text-xs font-semibold uppercase tracking-widest text-specials-foreground">
@@ -62,33 +66,26 @@ export const ProductCard = ({ product, category, eyebrow }: ProductCardProps) =>
       </NextLink>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-4">
         <NextLink
-          className="mb-2 inline-block w-fit text-xs font-semibold uppercase tracking-wider text-accent transition-colors hover:text-accent/80"
+          className="mb-1.5 inline-block w-fit text-xs font-semibold uppercase tracking-wider text-accent transition-colors hover:text-accent/80"
           href={categoryHref(category.slug)}
         >
           {eyebrow ?? category.label}
         </NextLink>
 
-        <h3 className="mb-1 font-display text-base font-bold leading-snug tracking-tight text-foreground">
-          <NextLink className="underline-offset-4 hover:underline" href={detailHref}>
+        <h3 className="mb-3 font-display text-base font-bold leading-snug tracking-tight text-foreground">
+          <NextLink className="underline-offset-4 hover:underline" href={detailHref} onClick={openDrawer}>
             {product.name}
           </NextLink>
         </h3>
 
-        <p className="mb-4 line-clamp-2 flex-1 text-sm leading-relaxed text-muted">
-          {product.description}
-        </p>
-
-        {/* Grade + pack sizes */}
-        <div className="mb-4 border-t border-separator pt-4">
-          {product.grade && (
-            <p className="mb-0.5 text-xs uppercase tracking-widest text-foreground/30">
-              {product.grade}
-            </p>
-          )}
+        {/* Pack sizes only. Descriptions, grade and documents live in the product
+            drawer. This block always takes the spare height, so the quote
+            control sits at the same place on every card, with or without sizes. */}
+        <div className="mb-3 flex-1">
           {packSizes.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 border-t border-separator pt-3">
               {packSizes.map((size) => (
                 <span
                   key={size._key}
@@ -101,19 +98,15 @@ export const ProductCard = ({ product, category, eyebrow }: ProductCardProps) =>
           )}
         </div>
 
-        {quickDoc && (
-          <a
-            aria-label={`Download the ${documentType(quickDoc) === "sds" ? "Safety Data Sheet" : "spec sheet"} for ${product.name} (PDF)`}
-            className="mb-3 inline-flex w-fit items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted transition-colors hover:text-accent"
-            download
-            href={documentDownloadHref(quickDoc)}
-          >
-            {documentType(quickDoc) === "sds" ? "SDS" : "Spec sheet"} (PDF) ↓
-          </a>
-        )}
-
         <AddToRfq categorySlug={category.slug} division={category.division} product={product} />
       </div>
+
+      <ProductDrawer
+        category={category}
+        isOpen={isDrawerOpen}
+        product={product}
+        onOpenChange={setIsDrawerOpen}
+      />
     </article>
   );
 };
