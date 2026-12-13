@@ -23,7 +23,7 @@ export async function ChemicalHome() {
     <>
       <HeroChemicals showBrowse={catalog.enabled} />
 
-      <PartnersStrip exclude={["Philips Medical", "Shimadzu"]} />
+      <PartnersStrip />
 
       <ProductsSection
         categories={categories}
