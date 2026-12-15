@@ -9,7 +9,8 @@ type SitemapProduct = { category: string | null; product: string | null; categor
  * The product-related URLs the sitemap may list (CI-77). Only categories that
  * are browsable (catalogue on AND the category marked ready) appear, and so do
  * only their products: a category that redirects to the quote form, and its
- * products, stay out of the index. Only Clover Chemicals has browsable products,
+ * products, stay out of the index. A range is listed as its filtered products
+ * page (?category=), since there is no page of its own. Only Clover Chemicals has browsable products,
  * so these paths sit under /chemical/products.
  */
 export function catalogSitemapPaths({
@@ -25,7 +26,7 @@ export function catalogSitemapPaths({
     .filter((category) => browsable(enabled, category))
     .map((category) => category.slug)
     .filter((slug): slug is string => Boolean(slug))
-    .map((slug) => `/chemical/products/${slug}`);
+    .map((slug) => `/chemical/products?category=${encodeURIComponent(slug)}`);
 
   const productPaths = products
     .filter((item) => browsable(enabled, { catalogReady: item.categoryReady }))

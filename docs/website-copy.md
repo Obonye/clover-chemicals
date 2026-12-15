@@ -415,7 +415,7 @@ Page: `app/locations/page.tsx`. Branch names, addresses, phone, email and hours 
 
 - **Small label** (`app/locations/page.tsx:18`): Find Us
 - **Heading** (`app/locations/page.tsx:21`): Our Locations
-- **Intro** (`app/locations/page.tsx:24`): Visit us at either branch, or reach our technical team directly — phone, email and WhatsApp details below.
+- **Intro** (`app/locations/page.tsx:24`): Visit us at either branch, or reach our team directly — phone, email and WhatsApp details below.
 
 ## 5.3 Branch cards
 

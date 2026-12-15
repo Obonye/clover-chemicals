@@ -45,14 +45,17 @@ export function rangeHref(
   return slug ? `${listingBase}?category=${encodeURIComponent(slug)}` : listingBase;
 }
 
-/** Where a category's link goes: its product listing when browsable,
- *  otherwise the products page filtered to it (or the quote form for Medical). */
+/** Where a category's link goes: the products page filtered to it. A range that
+ *  isn't browsable yet shows an "add to my quote" panel there (Medical goes to
+ *  the quote form). There is no separate page per range. */
 export function categoryHref(
   catalogEnabled: boolean,
   category: CategoryReadiness,
   listingBase = listingBaseFor(category.division),
 ): string {
-  if (browsable(catalogEnabled, category)) return `${listingBase}/${category.slug ?? ""}`;
+  if (browsable(catalogEnabled, category)) {
+    return category.slug ? `${listingBase}?category=${encodeURIComponent(category.slug)}` : listingBase;
+  }
 
   return rangeHref(category.slug, category.division, listingBase);
 }

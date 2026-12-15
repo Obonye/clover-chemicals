@@ -1,11 +1,15 @@
 import type { MetadataRoute } from "next";
 
+import { branches } from "@/config/branches";
 import { SITE_URL } from "@/config/site";
 import { divisions } from "@/config/divisions";
+import { brandSitemapPaths } from "@/lib/brands/sitemap-paths";
 import { catalogSitemapPaths } from "@/lib/catalog/sitemap-paths";
+import { solutionSitemapPaths } from "@/lib/solutions/sitemap-paths";
 import { getCatalog } from "@/lib/catalog/visibility";
+import type { Brand } from "@/sanity/lib/types";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
-import { CATEGORY_SLUGS_QUERY, PRODUCT_SLUGS_QUERY } from "@/sanity/lib/queries";
+import { BRANDS_QUERY, CATEGORY_SLUGS_QUERY, PRODUCT_SLUGS_QUERY, SOLUTIONS_QUERY } from "@/sanity/lib/queries";
 
 // Per request, because which product pages exist depends on the catalogue
 // flag and on each category's `catalogReady` (CI-77).
@@ -16,7 +20,7 @@ export const dynamic = "force-dynamic";
 // (see CI-13). Add "/news/${slug}" here once that route ships.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const catalog = await getCatalog();
-  const [categorySlugs, productSlugs] = await Promise.all([
+  const [categorySlugs, productSlugs, brands, solutions] = await Promise.all([
     loadCatalogQuery<{ slug: string | null; catalogReady: boolean | null }[]>(CATEGORY_SLUGS_QUERY, {
       perspective: "published",
       stega: false,
@@ -25,9 +29,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       perspective: "published",
       stega: false,
     }),
+    loadCatalogQuery<Brand[]>(BRANDS_QUERY, {
+      perspective: "published",
+      stega: false,
+    }),
+    loadCatalogQuery<Parameters<typeof solutionSitemapPaths>[0]>(SOLUTIONS_QUERY, {
+      perspective: "published",
+      stega: false,
+    }),
   ]);
 
-  const staticPaths = ["/", "/about", "/contact", "/locations"];
+  const staticPaths = ["/", "/about", "/contact", "/locations", ...branches.map((branch) => `/locations/${branch.slug}`)];
 
   const divisionPaths = divisions.flatMap((d) => [`/${d.slug}`, `/${d.slug}/products`]);
 
@@ -39,7 +51,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     products: productSlugs,
   });
 
-  return [...staticPaths, ...divisionPaths, ...catalogPaths].map((path) => ({
-    url: `${SITE_URL}${path}`,
+  // Brand pages with content (lib/brands/sitemap-paths.ts), dated from Sanity.
+  const brandEntries = brandSitemapPaths(brands).map((entry) => ({
+    url: `${SITE_URL}${entry.path}`,
+    ...(entry.lastModified ? { lastModified: entry.lastModified } : {}),
   }));
+
+  // Approved solutions pages only (lib/solutions/sitemap-paths.ts).
+  const solutionEntries = solutionSitemapPaths(solutions).map((entry) => ({
+    url: `${SITE_URL}${entry.path}`,
+    ...(entry.lastModified ? { lastModified: entry.lastModified } : {}),
+  }));
+
+  return [
+    ...[...staticPaths, ...divisionPaths, ...catalogPaths].map((path) => ({ url: `${SITE_URL}${path}` })),
+    ...brandEntries,
+    ...solutionEntries,
+  ];
 }

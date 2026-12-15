@@ -23,7 +23,7 @@ describe("catalogSitemapPaths", () => {
 
   it("adds only the ready category's URLs when the catalogue is on", () => {
     assert.deepEqual(catalogSitemapPaths({ enabled: true, categories, products }), [
-      "/chemical/products/agro",
+      "/chemical/products?category=agro",
       "/chemical/products/agro/mancozeb",
       "/chemical/products/agro/glyphosate",
     ]);
@@ -34,7 +34,7 @@ describe("catalogSitemapPaths", () => {
     const openedProducts = products.map((p) => (p.category === "pool" ? { ...p, categoryReady: true } : p));
     const paths = catalogSitemapPaths({ enabled: true, categories: opened, products: openedProducts });
 
-    assert.ok(paths.includes("/chemical/products/pool"));
+    assert.ok(paths.includes("/chemical/products?category=pool"));
     assert.ok(paths.includes("/chemical/products/pool/chlorine"));
     assert.ok(!paths.some((path) => path.includes("ppe")));
   });

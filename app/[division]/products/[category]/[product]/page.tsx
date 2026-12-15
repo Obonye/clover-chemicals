@@ -7,11 +7,15 @@ import { stegaClean } from "next-sanity";
 
 import { BodyTheme } from "@/components/body-theme";
 import { DocumentIcon } from "@/components/icons";
+import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product-card";
 import { ProductImagePlaceholder } from "@/components/product-image-placeholder";
 import { AddToRfq } from "@/components/rfq/add-to-rfq";
 import { divisionCssVars, getDivisionBySanityValue } from "@/config/divisions";
 import { getCatalog } from "@/lib/catalog/visibility";
+import { productSeo } from "@/lib/seo";
+import { toMetadata } from "@/lib/seo-metadata";
+import { breadcrumbJsonLd, productJsonLd } from "@/lib/structured-data";
 import { loadCatalogQuery, loadQuery } from "@/sanity/lib/fetch";
 import { imageUrl } from "@/sanity/lib/image";
 import { documentDownloadHref, documentLabel, formatFileSize, packLabel } from "@/sanity/lib/format";
@@ -99,16 +103,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const ownDivisionSlug = product.category?.division
     ? getDivisionBySanityValue(product.category.division)?.slug
     : undefined;
-  const ogImage = imageUrl(product.image, { width: 1200, height: 630 });
+  const seo = productSeo({
+    name: product.name,
+    grade: product.grade,
+    description: product.description,
+    categoryLabel: product.category?.label,
+    brandName: product.brand,
+    packLabels: (product.packSizes ?? []).map(packLabel).filter(Boolean),
+    seo: product.seo,
+  });
 
-  return {
-    title: `${product.grade ? `${product.name} (${product.grade})` : product.name} | ${product.category?.label ?? "Products"}`,
-    description: product.description ?? undefined,
-    alternates: {
-      canonical: `/${ownDivisionSlug ?? divisionSlug}/products/${categorySlug}/${productSlug}`,
-    },
-    openGraph: ogImage ? { images: [{ url: ogImage }] } : undefined,
-  };
+  return toMetadata(seo, {
+    canonical: `/${ownDivisionSlug ?? divisionSlug}/products/${categorySlug}/${productSlug}`,
+    image: imageUrl(product.image, { width: 1200, height: 630 }),
+  });
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -161,27 +169,34 @@ export default async function ProductPage({ params }: Props) {
   const documents = product.documents ?? [];
   const quoteHref = `/contact?product=${encodeURIComponent(productSlug)}`;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: product.description ?? undefined,
-    image: heroSrc ?? undefined,
-    sku: product.slug,
-    category: product.category?.label ?? undefined,
-    // No `offers` — Clover doesn't publish fixed prices; see CI-26.
-  };
+  const productPath = `${base}/${categorySlug ?? category}/${productSlug}`;
+  const jsonLd = [
+    breadcrumbJsonLd([
+      { name: "Home", path: "/" },
+      { name: "Products", path: base },
+      ...(product.category?.label ? [{ name: product.category.label, path: `${base}?category=${categorySlug}` }] : []),
+      { name: product.name ?? productSlug },
+    ]),
+    productJsonLd({
+      name: product.name ?? productSlug,
+      path: productPath,
+      slug: product.slug,
+      itemCode: product.itemCode,
+      description: product.description,
+      imageUrl: heroSrc,
+      category: product.category?.label,
+      brand: product.brand,
+      sizes: packSizes.map(packLabel),
+      casNumber: product.casNumber,
+    }),
+  ];
 
   const themeVars = divisionCssVars(division?.theme);
 
   return (
     <div style={themeVars}>
       {division?.theme && <BodyTheme vars={themeVars} />}
-      {/* eslint-disable-next-line react/no-danger */}
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        type="application/ld+json"
-      />
+      <JsonLd data={jsonLd} />
 
       {/* Breadcrumb */}
       <div className="border-b border-separator bg-background">
@@ -195,7 +210,7 @@ export default async function ProductPage({ params }: Props) {
               <>
                 <NextLink
                   className="transition-colors hover:text-foreground"
-                  href={`${base}/${categorySlug}`}
+                  href={`${base}?category=${categorySlug}`}
                 >
                   {product.category.label}
                 </NextLink>
@@ -249,6 +264,14 @@ export default async function ProductPage({ params }: Props) {
                   <p className="text-xs uppercase tracking-widest text-muted">
                     {product.grade}
                   </p>
+                )}
+                {product.brand && product.brandSlug && (
+                  <NextLink
+                    className="text-xs font-semibold uppercase tracking-widest text-muted underline-offset-4 hover:text-foreground hover:underline"
+                    href={`/brands/${product.brandSlug}`}
+                  >
+                    {product.brand}
+                  </NextLink>
                 )}
                 {product.available !== null && (
                   <span

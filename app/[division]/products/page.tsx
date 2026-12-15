@@ -7,39 +7,85 @@ import { CategoryDirectory } from "@/components/category-directory";
 import { ProductCatalogue } from "@/components/product-catalogue";
 import { RangeQuoteFromUrl } from "@/components/rfq/range-quote-modal";
 import { getDivision } from "@/config/divisions";
+import { withFakeBrandLinks } from "@/lib/dev/fake-brand-data";
 import { getCatalog } from "@/lib/catalog/visibility";
 import { pendingRanges } from "@/lib/catalog/pending";
 import { parsePage } from "@/lib/pagination";
+import { listingSeo } from "@/lib/listing-seo";
+import { toMetadata } from "@/lib/seo-metadata";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
-import { ALL_PRODUCTS_QUERY, CATEGORIES_QUERY } from "@/sanity/lib/queries";
-import type { ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
+import { ALL_PRODUCTS_QUERY, BRANDS_QUERY, CATEGORIES_QUERY } from "@/sanity/lib/queries";
+import type { Brand, ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
 
 type Props = {
   params: Promise<{ division: string }>;
   searchParams: Promise<{
     q?: string;
     category?: string;
+    brand?: string;
     promotion?: string;
     sort?: string;
     page?: string;
   }>;
 };
 
-// Overrides the division layout's own canonical (its home page's), since
-// every ?q=/?category=/?promotion=/?sort= combination here is still the
-// same logical listing page — not the division home.
-export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
-  const { division: slug } = await params;
+const slugList = (value?: string): string[] =>
+  (value ?? "")
+    .split(",")
+    .map((slug) => slug.trim())
+    .filter((slug) => slug && slug !== "all");
+
+/**
+ * There is no page per range, so this page carries each range's SEO: one
+ * ticked range uses that range's title and description, a range plus one brand
+ * uses both names, and anything more (several ranges or brands, a search, a
+ * sort, page 2) stays out of search results. See lib/listing-seo.ts.
+ */
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ division: slug }, sp] = await Promise.all([params, searchParams]);
   const division = getDivision(slug);
 
   if (!division) return {};
 
-  return {
-    title: "Products",
-    alternates: {
-      canonical: `/${division.slug}/products`,
+  const base = `/${division.slug}/products`;
+  const plain: Metadata = { title: "Products", alternates: { canonical: base } };
+  const catalog = await getCatalog();
+
+  if (!catalog.enabled) return plain;
+
+  const [allCategories, brands] = await Promise.all([
+    loadCatalogQuery<ProductCategory[]>(CATEGORIES_QUERY),
+    loadCatalogQuery<Brand[]>(BRANDS_QUERY),
+  ]);
+  const categories = allCategories.filter(
+    (category) => category.division === division.sanityDivision && catalog.isBrowsable(category),
+  );
+  const seo = listingSeo(
+    {
+      basePath: base,
+      divisionName: division.name,
+      categories: slugList(sp.category),
+      brands: slugList(sp.brand),
+      otherFilters:
+        Boolean(sp.q?.trim()) || sp.promotion === "true" || (Boolean(sp.sort) && sp.sort !== "name") || parsePage(sp.page) > 1,
     },
-  };
+    categories.map((category) => ({
+      slug: stegaClean(category.slug ?? ""),
+      label: stegaClean(category.label ?? ""),
+      description: stegaClean(category.description ?? ""),
+      seo: category.seo,
+    })),
+    brands.map((brand) => ({ slug: stegaClean(brand.slug ?? ""), name: stegaClean(brand.name ?? "") })),
+  );
+
+  if (!seo.title || !seo.description) {
+    return { ...plain, alternates: { canonical: seo.canonical }, ...(seo.noIndex ? { robots: { index: false, follow: true } } : {}) };
+  }
+
+  return toMetadata(
+    { title: seo.title, description: seo.description, noIndex: seo.noIndex },
+    { canonical: seo.canonical },
+  );
 }
 
 export default async function DivisionProductsPage({ params, searchParams }: Props) {
@@ -86,18 +132,18 @@ export default async function DivisionProductsPage({ params, searchParams }: Pro
 
   // Only categories marked ready show their products.
   const categories = allCategories.filter((category) => catalog.isBrowsable(category));
-  const products = (await loadCatalogQuery<ProductWithCategory[]>(ALL_PRODUCTS_QUERY)).filter((product) =>
-    catalog.isBrowsable(product.category),
+  // withFakeBrandLinks: TEMPORARY dev-only brand tags (lib/dev/fake-brand-data.ts); a no-op in production.
+  const products = withFakeBrandLinks(await loadCatalogQuery<ProductWithCategory[]>(ALL_PRODUCTS_QUERY)).filter(
+    (product) => catalog.isBrowsable(product.category),
   );
 
   return (
     <>
-      {/* Visually hidden — keeps a page heading for a11y/SEO without adding
-          a headline block; mirrors app/products/page.tsx. */}
-      <h1 className="sr-only">{division.name} Products</h1>
       <ProductCatalogue
         basePath={listingBase}
         categories={categories}
+        divisionName={division.name}
+        initialBrand={sp.brand ?? ""}
         initialCategory={sp.category ?? "all"}
         initialOnPromotion={sp.promotion === "true"}
         initialQuery={sp.q ?? ""}

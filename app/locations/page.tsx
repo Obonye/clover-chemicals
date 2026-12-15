@@ -22,7 +22,7 @@ export default function LocationsPage() {
             Our Locations
           </h1>
           <p className="text-base leading-relaxed text-muted" style={{ maxWidth: "52ch" }}>
-            Visit us at either branch, or reach our technical team directly —
+            Visit us at either branch, or reach our team directly —
             phone, email and WhatsApp details below.
           </p>
         </div>
@@ -96,6 +96,12 @@ export default function LocationsPage() {
                     >
                       Get Directions
                     </a>
+                    <NextLink
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-separator px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted transition-colors hover:text-foreground"
+                      href={`/locations/${branch.slug}`}
+                    >
+                      Branch Page
+                    </NextLink>
                     <NextLink
                       className="inline-flex items-center gap-1.5 rounded-lg border border-separator px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted transition-colors hover:text-foreground"
                       href="/contact"

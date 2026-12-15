@@ -14,11 +14,13 @@ import {
   Switch,
 } from "@heroui/react";
 
+import { BrandFilterPanel, type BrandOption } from "@/components/brand-filter-panel";
 import { CategoryFilterPanel } from "@/components/category-filter-panel";
 import { ProductCard } from "@/components/product-card";
 import { ProductPagination } from "@/components/product-pagination";
 import { ProductSearch } from "@/components/product-search";
 import { RangeQuoteModal, type QuoteRange } from "@/components/rfq/range-quote-modal";
+import { listingSeo } from "@/lib/listing-seo";
 import { PRODUCTS_PER_PAGE, clampPage, pageCount, pageSlice } from "@/lib/pagination";
 import type { Division, ProductCategory, ProductWithCategory } from "@/sanity/lib/types";
 
@@ -40,6 +42,8 @@ type ProductCatalogueProps = {
   categories: ProductCategory[];
   initialQuery: string;
   initialCategory: string;
+  /** From `?brand=`: comma-separated brand slugs. Empty or absent means every brand. */
+  initialBrand?: string;
   initialOnPromotion: boolean;
   initialSort: string;
   /** From `?page=`; 1 when absent. */
@@ -47,6 +51,8 @@ type ProductCatalogueProps = {
   /** The division this listing belongs to (/[division]/products). Its theme
    *  comes from the route, so nothing here swaps colours or offers a switch. */
   lockedDivision: Division;
+  /** "Clover Chemicals": the heading when nothing specific is ticked. */
+  divisionName: string;
   /** Where the URL-sync effect below rewrites to. Defaults to /products. */
   basePath?: string;
   /** Ranges whose products aren't listed online yet. They show as chips too;
@@ -59,10 +65,12 @@ export const ProductCatalogue = ({
   categories,
   initialQuery,
   initialCategory,
+  initialBrand = "",
   initialOnPromotion,
   initialSort,
   initialPage = 1,
   lockedDivision,
+  divisionName,
   basePath = "/products",
   pendingCategories = [],
 }: ProductCatalogueProps) => {
@@ -86,6 +94,12 @@ export const ProductCatalogue = ({
       .filter(
         (slug) => slug && slug !== "all" && !pendingCategories.some((c) => slugOf(c) === slug),
       ),
+  );
+  const [selectedBrands, setSelectedBrands] = useState<string[]>(() =>
+    initialBrand
+      .split(",")
+      .map((slug) => slug.trim())
+      .filter(Boolean),
   );
   const division = lockedDivision;
   const [onPromotion, setOnPromotion] = useState(initialOnPromotion);
@@ -112,7 +126,7 @@ export const ProductCatalogue = ({
   // Any change to what's being filtered starts again from page 1. Done during
   // render (not in an effect) so the first paint after a filter change is
   // already page 1, and so arriving on ?page=3 isn't reset on mount.
-  const filterKey = JSON.stringify([query.trim(), selectedCategories, division, onPromotion, sort]);
+  const filterKey = JSON.stringify([query.trim(), selectedCategories, selectedBrands, division, onPromotion, sort]);
   const [pagedFilterKey, setPagedFilterKey] = useState(filterKey);
 
   if (pagedFilterKey !== filterKey) {
@@ -142,6 +156,24 @@ export const ProductCatalogue = ({
     return counts;
   }, [products]);
 
+  // The brands that have listed products in this division, with counts.
+  const brandOptions = useMemo<BrandOption[]>(() => {
+    const byBrand = new Map<string, BrandOption>();
+
+    for (const product of products) {
+      const slug = stegaClean(product.brandSlug ?? "");
+
+      if (!slug || !product.brand || product.category?.division !== division) continue;
+
+      const existing = byBrand.get(slug);
+
+      if (existing) existing.count += 1;
+      else byBrand.set(slug, { slug, name: product.brand, count: 1 });
+    }
+
+    return Array.from(byBrand.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [products, division]);
+
   // If switching division drops a selected category out of view, deselect it.
   useEffect(() => {
     const visible = new Set(listedCategories.map((c) => slugOf(c)));
@@ -158,6 +190,10 @@ export const ProductCatalogue = ({
 
     if (selectedCategories.length > 0) {
       list = list.filter((product) => selectedCategories.includes(slugOf(product.category)));
+    }
+
+    if (selectedBrands.length > 0) {
+      list = list.filter((product) => selectedBrands.includes(stegaClean(product.brandSlug ?? "")));
     }
 
     if (onPromotion) {
@@ -181,7 +217,20 @@ export const ProductCatalogue = ({
     }
 
     return list;
-  }, [products, division, selectedCategories, onPromotion, query, sort]);
+  }, [products, division, selectedCategories, selectedBrands, onPromotion, query, sort]);
+
+  // The heading follows what is ticked, the same rules as the page's title
+  // (lib/listing-seo.ts), so the visible text and the search text agree.
+  const listing = useMemo(
+    () =>
+      listingSeo(
+        { basePath, divisionName, categories: selectedCategories, brands: selectedBrands },
+        listedCategories.map((c) => ({ slug: slugOf(c), label: stegaClean(c.label ?? ""), description: stegaClean(c.description ?? "") })),
+        brandOptions.map((b) => ({ slug: b.slug, name: stegaClean(b.name) })),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [basePath, divisionName, selectedCategories, selectedBrands, listedCategories, brandOptions],
+  );
 
   const totalPages = pageCount(results.length);
   const currentPage = clampPage(page, totalPages);
@@ -203,6 +252,7 @@ export const ProductCatalogue = ({
 
     if (query.trim()) params.set("q", query.trim());
     if (selectedCategories.length > 0) params.set("category", selectedCategories.join(","));
+    if (selectedBrands.length > 0) params.set("brand", selectedBrands.join(","));
     if (onPromotion) params.set("promotion", "true");
     if (sort !== "name") params.set("sort", sort);
     if (currentPage > 1) params.set("page", String(currentPage));
@@ -219,6 +269,7 @@ export const ProductCatalogue = ({
   }, [
     query,
     selectedCategories,
+    selectedBrands,
     division,
     onPromotion,
     sort,
@@ -233,13 +284,15 @@ export const ProductCatalogue = ({
   const activeFilterCount =
     (onPromotion ? 1 : 0) +
     (sort !== "name" ? 1 : 0) +
-    selectedCategories.length;
+    selectedCategories.length +
+    selectedBrands.length;
   const hasActiveFilters =
     activeFilterCount > 0 || selectedCategories.length > 0 || query.trim() !== "";
 
   function clearFilters() {
     setQuery("");
     setSelectedCategories([]);
+    setSelectedBrands([]);
     setOnPromotion(false);
     setSort("name");
   }
@@ -277,6 +330,8 @@ export const ProductCatalogue = ({
     />
   );
 
+  const brandPanel = <BrandFilterPanel brands={brandOptions} selected={selectedBrands} onChange={setSelectedBrands} />;
+
   const promotionSwitch = (
     <Switch isSelected={onPromotion} onChange={setOnPromotion}>
       <Switch.Control>
@@ -299,6 +354,7 @@ export const ProductCatalogue = ({
               </Drawer.Header>
               <Drawer.Body className="flex max-h-[70vh] flex-col gap-6 overflow-y-auto">
                 {categoryPanel(() => setIsFilterSheetOpen(false))}
+                {brandPanel}
 
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium uppercase tracking-widest text-muted">
@@ -313,6 +369,7 @@ export const ProductCatalogue = ({
                   variant="ghost"
                   onPress={() => {
                     setSelectedCategories([]);
+                    setSelectedBrands([]);
                     setOnPromotion(false);
                     setSort("name");
                   }}
@@ -374,14 +431,22 @@ export const ProductCatalogue = ({
           <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-10">
             {/* Category filter — sticky left sidebar on desktop (mobile: in the Filters drawer) */}
             <aside
-              aria-label="Filter by category"
+              aria-label="Filters"
               className="sticky top-[calc(var(--header-h)+var(--toolbar-h,0px)+1rem)] hidden max-h-[calc(100svh-var(--header-h)-var(--toolbar-h,0px)-2rem)] overflow-y-auto rounded-2xl border border-separator bg-surface p-5 lg:block"
             >
-              {categoryPanel()}
+              <div className="flex flex-col gap-6">
+                {categoryPanel()}
+                {brandPanel}
+              </div>
             </aside>
 
             {/* Results */}
             <div ref={resultsRef} className="min-w-0 scroll-mt-[calc(var(--header-h)+1.5rem)]">
+              <header className="mb-6">
+                <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground">{listing.heading}</h1>
+                {listing.intro && <p className="mt-2 max-w-[60ch] text-base text-muted">{listing.intro}</p>}
+              </header>
+
               <p aria-live="polite" className="mb-6 text-sm text-muted">
                 {totalPages > 1
                   ? `Showing ${firstShown}–${lastShown} of ${results.length} products`

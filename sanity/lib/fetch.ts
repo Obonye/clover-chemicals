@@ -55,6 +55,13 @@ export async function loadCatalogQuery<T>(
 ): Promise<T> {
   if ((await draftMode()).isEnabled) return loadQuery<T>(query, { params, perspective, stega });
 
+  // Under `next dev` nothing is cached, so an edit published in Studio shows
+  // on the next refresh instead of up to a minute later. Production keeps the
+  // 60 second window (and the publish webhook, app/api/revalidate).
+  if (process.env.NODE_ENV === "development") {
+    return client.fetch<T>(query, params ?? {}, { perspective: "published", stega: false, cache: "no-store" });
+  }
+
   return client.fetch<T>(query, params ?? {}, {
     perspective: "published",
     stega: false,

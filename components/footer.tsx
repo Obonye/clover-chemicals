@@ -13,6 +13,7 @@ import type { ProductCategory } from "@/sanity/lib/types";
 
 const companyLinks = [
   { label: "About Us",   href: "/about"     },
+  { label: "Brands",     href: "/brands"    },
   { label: "Contact Us", href: "/contact"   },
   { label: "Locations",  href: "/locations" },
 ];

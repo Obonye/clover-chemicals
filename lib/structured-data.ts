@@ -99,9 +99,9 @@ export function branchesJsonLd(branchList: BranchConfig[] = branchesInDisplayOrd
     "@context": "https://schema.org",
     "@graph": branchList.map((branch) => ({
       "@type": "WholesaleStore",
-      "@id": absolute(`/locations#${branch.slug}`),
+      "@id": absolute(`/locations/${branch.slug}#branch`),
       name: `${siteConfig.name} – ${branch.name}`,
-      url: absolute(`/locations#${branch.slug}`),
+      url: absolute(`/locations/${branch.slug}`),
       image: LOGO,
       address: postalAddress(branch.address),
       hasMap: mapUrl(branch.address),
@@ -122,4 +122,71 @@ export function branchesJsonLd(branchList: BranchConfig[] = branchesInDisplayOrd
  *  value containing "</script>" can't break out of the tag. */
 export function serializeJsonLd(data: JsonLd | JsonLd[]): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/** BreadcrumbList for a page. `path` is site-relative; the last item has none. */
+export function breadcrumbJsonLd(items: { name: string; path?: string }[]): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      ...(item.path ? { item: absolute(item.path) } : {}),
+    })),
+  };
+}
+
+/** A partner brand's page: a schema.org Brand, with the group as its seller. */
+export function brandJsonLd(brand: {
+  name: string;
+  path: string;
+  description?: string | null;
+  logoUrl?: string | null;
+  website?: string | null;
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Brand",
+    "@id": absolute(`${brand.path}#brand`),
+    name: brand.name,
+    url: absolute(brand.path),
+    ...(brand.description ? { description: brand.description } : {}),
+    ...(brand.logoUrl ? { logo: brand.logoUrl } : {}),
+    ...(brand.website ? { sameAs: [brand.website] } : {}),
+  };
+}
+
+/**
+ * A product, for its detail page. `sku` and `mpn` come from the item code when
+ * there is one, otherwise `sku` falls back to the slug. There is no `offers`:
+ * Clover doesn't publish fixed prices (CI-26).
+ */
+export function productJsonLd(product: {
+  name: string;
+  path: string;
+  slug: string | null;
+  itemCode?: string | null;
+  description?: string | null;
+  imageUrl?: string | null;
+  category?: string | null;
+  brand?: string | null;
+  sizes?: string[];
+  casNumber?: string | null;
+}): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    url: absolute(product.path),
+    ...(product.description ? { description: product.description } : {}),
+    ...(product.imageUrl ? { image: product.imageUrl } : {}),
+    sku: product.itemCode ?? product.slug ?? undefined,
+    ...(product.itemCode ? { mpn: product.itemCode } : {}),
+    ...(product.category ? { category: product.category } : {}),
+    ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
+    ...(product.sizes && product.sizes.length > 0 ? { size: product.sizes.join(", ") } : {}),
+    ...(product.casNumber ? { additionalProperty: { "@type": "PropertyValue", name: "CAS number", value: product.casNumber } } : {}),
+  };
 }

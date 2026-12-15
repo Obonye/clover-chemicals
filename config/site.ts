@@ -36,6 +36,7 @@ export const siteConfig = {
   sameAs: [] as string[],
   navItems: [
     { label: "About Us", href: "/about" },
+    { label: "Brands", href: "/brands" },
     { label: "Contact Us", href: "/contact" },
   ],
 };

@@ -12,6 +12,10 @@ const PRODUCT_FIELDS = /* groq */ `
   image,
   "gallery": gallery[defined(asset)]{ _key, _type, alt, asset, hotspot, crop },
   "brand": brand->name,
+  "brandSlug": brand->slug.current,
+  itemCode,
+  "seo": seo{ title, description, noIndex },
+  _updatedAt,
   casNumber,
   formula,
   applications,
@@ -44,6 +48,7 @@ const CATEGORY_FIELDS = /* groq */ `
   description,
   image,
   catalogReady,
+  "seo": seo{ title, description, noIndex },
   "parentSlug": parentCategory->slug.current,
   "parentLabel": parentCategory->label
 `;
@@ -55,7 +60,72 @@ const CATEGORY_PRODUCTS = /* groq */ `
   }
 `;
 
+const BRAND_FIELDS = /* groq */ `
+  _id,
+  _updatedAt,
+  name,
+  "slug": slug.current,
+  divisions,
+  logo,
+  heroImage,
+  description,
+  about,
+  website,
+  "seo": seo{ title, description, noIndex, image }
+`;
+
 // Queries ------------------------------------------------------------------
+
+/** Approved solutions pages only: anything else never reaches the site. */
+export const SOLUTIONS_QUERY = defineQuery(`
+  *[_type == "solutionPage" && reviewStatus == "approved" && defined(slug.current)]{
+    "slug": slug.current, division, reviewStatus, _updatedAt, "seo": seo{ noIndex }
+  }
+`);
+
+export const SOLUTION_QUERY = defineQuery(`
+  *[_type == "solutionPage" && reviewStatus == "approved" && slug.current == $slug][0]{
+    _id,
+    _updatedAt,
+    title,
+    "slug": slug.current,
+    division,
+    intro,
+    body,
+    ctaLabel,
+    "seo": seo{ title, description, noIndex, image },
+    "brands": brands[]->{ _id, name, "slug": slug.current, about, description }[defined(slug)],
+    "categories": categories[]->{ ${CATEGORY_FIELDS} }
+  }
+`);
+
+/** Every brand, for the brand index, the sitemap and "other brands" links. */
+export const BRANDS_QUERY = defineQuery(`
+  *[_type == "brand" && defined(slug.current)] | order(name asc) {
+    ${BRAND_FIELDS},
+    "productCount": count(*[_type == "product" && brand._ref == ^._id])
+  }
+`);
+
+/** Brand slugs — for generateStaticParams. */
+export const BRAND_SLUGS_QUERY = defineQuery(`
+  *[_type == "brand" && defined(slug.current)]{ "slug": slug.current }
+`);
+
+/** One brand by slug, with the products linked to it and each one's category. */
+export const BRAND_QUERY = defineQuery(`
+  *[_type == "brand" && slug.current == $slug][0] {
+    ${BRAND_FIELDS},
+    "products": *[_type == "product" && brand._ref == ^._id] | order(name asc) {
+      _id,
+      name,
+      "slug": slug.current,
+      packSizes[]{ _key, value, unit, label },
+      image,
+      "category": category->{ ${CATEGORY_FIELDS} }
+    }
+  }
+`);
 
 /** All categories, ordered by the orderable-document-list rank. */
 export const CATEGORIES_QUERY = defineQuery(`

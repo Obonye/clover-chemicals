@@ -8,7 +8,7 @@
 		"build": "next build",
 		"start": "next start",
 		"lint": "eslint --fix",
-		"test": "node --test lib/catalog/rules.test.ts lib/rfq/schema.test.ts lib/catalog/sitemap-paths.test.ts config/divisions.test.ts lib/pagination.test.ts"
+		"test": "node --test lib/catalog/rules.test.ts lib/rfq/schema.test.ts lib/catalog/sitemap-paths.test.ts config/divisions.test.ts lib/pagination.test.ts lib/seo.test.ts lib/listing-seo.test.ts lib/brands/sitemap-paths.test.ts lib/solutions/sitemap-paths.test.ts"
 	},
 	"dependencies": {
 		"@flags-sdk/vercel": "^1.6.0",
@@ -20,6 +20,7 @@
 		"@opentelemetry/exporter-logs-otlp-http": "^0.301.2",
 		"@opentelemetry/resources": "^3.1.1",
 		"@opentelemetry/sdk-logs": "^3.1.1",
+		"@portabletext/react": "^8.0.2",
 		"@react-email/components": "^1.0.12",
 		"@sanity/image-url": "^2.1.1",
 		"class-variance-authority": "^0.7.1",

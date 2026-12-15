@@ -15,6 +15,14 @@ export type SanityImage = {
   alt?: string | null;
 };
 
+/** The editor's optional SEO overrides (the `seo` object in Studio). */
+export type SeoFields = {
+  title?: string | null;
+  description?: string | null;
+  noIndex?: boolean | null;
+  image?: SanityImage | null;
+};
+
 export type Division = "chemicals" | "medical";
 
 export type PackSize = {
@@ -35,6 +43,7 @@ export type ProductCategory = {
   /** Editors switch this on once a category's products are ready to show
    *  (CI-69). Missing or false keeps the category on the RFQ route. */
   catalogReady?: boolean | null;
+  seo?: SeoFields | null;
   /** Set on a subcategory: the slug and label of its top-level parent. */
   parentSlug?: string | null;
   parentLabel?: string | null;
@@ -68,6 +77,11 @@ export type Product = {
   gallery: (SanityImage & { _key: string })[] | null;
   /** Shown in the product drawer only when present. */
   brand: string | null;
+  /** The brand page's slug, for the link back from the product page. */
+  brandSlug?: string | null;
+  itemCode?: string | null;
+  seo?: SeoFields | null;
+  _updatedAt?: string;
   casNumber: string | null;
   formula: string | null;
   applications: string[] | null;
@@ -106,4 +120,48 @@ export type RfqProductSnapshot = Pick<
   "_id" | "name" | "slug" | "grade" | "packSizes" | "image" | "available"
 > & {
   category: Pick<ProductCategory, "slug" | "division" | "image"> | null;
+};
+
+export type Brand = {
+  _id: string;
+  _updatedAt: string;
+  name: string | null;
+  slug: string | null;
+  divisions: Division[] | null;
+  logo: SanityImage | null;
+  heroImage: SanityImage | null;
+  description: string | null;
+  about: string | null;
+  website: string | null;
+  seo: SeoFields | null;
+  productCount?: number;
+};
+
+/** One product on a brand page: just what a row needs. */
+export type BrandProduct = {
+  _id: string;
+  name: string | null;
+  slug: string | null;
+  packSizes: PackSize[] | null;
+  image: SanityImage | null;
+  category: ProductCategory | null;
+};
+
+/** BRAND_QUERY's shape. */
+export type BrandWithProducts = Brand & { products: BrandProduct[] };
+
+/** SOLUTION_QUERY's shape: an approved text page for a sector or need. */
+export type SolutionPage = {
+  _id: string;
+  _updatedAt: string;
+  title: string | null;
+  slug: string | null;
+  division: Division | null;
+  intro: string | null;
+  // Portable Text blocks; rendered by @portabletext/react.
+  body: import("@portabletext/types").PortableTextBlock[] | null;
+  ctaLabel: string | null;
+  seo: SeoFields | null;
+  brands: Pick<Brand, "_id" | "name" | "slug" | "about" | "description">[] | null;
+  categories: ProductCategory[] | null;
 };

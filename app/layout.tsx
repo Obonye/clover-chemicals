@@ -16,6 +16,7 @@ import { QuickLinksBar } from "@/components/quick-links-bar";
 import { PageTransition } from "@/components/page-transition";
 import { Toaster } from "@/components/ui/sonner";
 import { DisableDraftMode } from "@/components/disable-draft-mode";
+import { GoogleAnalytics } from "@/components/google-analytics";
 import { topLevel } from "@/lib/catalog/rules";
 import { loadCatalogQuery } from "@/sanity/lib/fetch";
 import { SanityLive } from "@/sanity/lib/live";
@@ -32,6 +33,10 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  // Google Search Console ownership tag. Absent until the env var is set.
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
   // The Clover mark, trimmed and squared from public/clover-logo.svg:
   // favicon.ico (16/32/48), icon.png (512) and the iOS home-screen icon.
   icons: {
@@ -87,6 +92,7 @@ export default async function RootLayout({
           </DivisionThemeScope>
         </Providers>
         <SanityLive />
+        <GoogleAnalytics />
         {isDraftMode && (
           <>
             <VisualEditing />
